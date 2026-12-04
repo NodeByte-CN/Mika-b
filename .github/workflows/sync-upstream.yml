@@ -5,12 +5,8 @@ on:
     - cron: "40 0 * * *"
   workflow_dispatch:
 
-# workflows: write —— 上游提交会改动 .github/workflows/ 下的文件（如 feishu-connector.yml），
-# GITHUB_TOKEN 缺少该权限时 push main 会被远端拒绝（refusing to allow a GitHub App to
-# create or update workflow ... without `workflows` permission）。
 permissions:
   contents: write
-  workflows: write
 
 concurrency:
   group: sync-upstream
@@ -37,12 +33,24 @@ jobs:
         run: |
           git remote add upstream https://github.com/wangzan101/Mika.git
           git fetch upstream main --tags
-          git push origin --tags || echo 'tag 转发跳过（同名 tag 冲突等，详见上方日志）'
+          # GITHUB_TOKEN 无法推送包含 .github/workflows/ 变更的 ref（github-actions[bot] 无 workflows 权限），
+          # 个别老 tag 被拒绝属预期；最新版本的 tag 由下方 release-mirror job 经 Releases API 创建。
+          git push origin --tags || echo 'tag 转发跳过（同名冲突或含 workflow 变更的老 tag，详见上方日志）'
           if git merge-base --is-ancestor upstream/main main; then
             echo "No new upstream commits. Skip."
             exit 0
           fi
           git merge --no-edit upstream/main
+          # 合并后保持 fork 自有的 .github/workflows/（回退上游对该目录的改动、删除上游新增项），
+          # 否则 push main 会被远端拒绝：refusing to allow a GitHub App to create or update
+          # workflow ... without `workflows` permission（12-02 起同步失败的根因）。
+          if ! git diff --quiet ORIG_HEAD HEAD -- .github/workflows; then
+            git checkout ORIG_HEAD -- .github/workflows 2>/dev/null || true
+            git diff --name-only --diff-filter=A ORIG_HEAD HEAD -- .github/workflows | while read -r f; do
+              git rm -q -f -- "$f" || true
+            done
+            git diff --cached --quiet || git commit -q -m "sync: keep fork-owned GitHub workflows (GITHUB_TOKEN cannot push workflow changes)"
+          fi
           git push origin main
           echo "Merged upstream/main into main and pushed."
 

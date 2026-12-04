@@ -5,8 +5,12 @@ on:
     - cron: "40 0 * * *"
   workflow_dispatch:
 
+# workflows: write —— 上游提交会改动 .github/workflows/ 下的文件（如 feishu-connector.yml），
+# GITHUB_TOKEN 缺少该权限时 push main 会被远端拒绝（refusing to allow a GitHub App to
+# create or update workflow ... without `workflows` permission）。
 permissions:
   contents: write
+  workflows: write
 
 concurrency:
   group: sync-upstream

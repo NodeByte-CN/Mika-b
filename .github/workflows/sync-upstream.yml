@@ -1,4 +1,4 @@
-name: Sync upstream
+name: Daily sync & release
 
 on:
   schedule:
@@ -14,6 +14,7 @@ concurrency:
 
 jobs:
   sync:
+    name: Sync upstream main & tags
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -40,3 +41,35 @@ jobs:
           git merge --no-edit upstream/main
           git push origin main
           echo "Merged upstream/main into main and pushed."
+
+  # 每日上游更新包检查 + 自动发行（与 Sol-Next 相同机制；数据源为上游 wangzan101/Mika
+  # 最新正式 Release 的 APK 资产，全部只发 GET）：
+  # fork 已有对应 tag 的 Release 则视为已归档直接跳过；下载后校验体积、计算 SHA-256，
+  # 创建 tag + Release（各 APK + manifest.txt）。下载/上传最多重试 3 次，
+  # 失败保留本地文件（上传为 workflow artifact）并写明失败环节；跨多版本只发行最新并汇报跳过列表。
+  release-mirror:
+    name: Upstream APK check & auto release
+    needs: sync
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Check upstream release and mirror latest APKs + tag
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          WORKDIR: ${{ runner.temp }}/release-mirror
+        run: |
+          mkdir -p "$WORKDIR"
+          bash tools/release-mirror.sh
+
+      - name: Keep partial files on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-mirror-partial-${{ github.run_id }}
+          path: ${{ runner.temp }}/release-mirror/
+          if-no-files-found: ignore
+          retention-days: 7

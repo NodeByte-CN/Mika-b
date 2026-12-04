@@ -15,6 +15,7 @@ internal fun CapsuleController.render(s: Snapshot) {
     last = s
     val service = s.service
     if (windowOn != null && windowOn !== service) {
+        regionSession.end()
         talk.abort()
         window = null
         cardWindow = null
@@ -142,6 +143,8 @@ internal fun CapsuleController.forget(id: String) {
 }
 
 internal fun CapsuleController.hide(clearLastLook: Boolean = false) {
+    // 框选的冻结帧不归胶囊的窗口管,胶囊下去时一起关掉,否则会盖在锁屏、来电上,capturing 也复不了位
+    regionSession.end()
     snap?.cancel()
     fadeJob?.cancel()
     look = null

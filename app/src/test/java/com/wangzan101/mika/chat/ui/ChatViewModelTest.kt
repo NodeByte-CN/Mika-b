@@ -3458,6 +3458,40 @@ class ChatViewModelTest {
         assertEquals(1, vm.ui.value.attachments.size)
     }
 
+    // 编辑后重发:原话带的附件已经不在工作区 → 不发,这一轮和之后的轮次都还在(和带附件的普通发送一样),停在编辑状态、点名文件
+    @Test fun resendingAnEditedTurnWhoseAttachmentIsGoneKeepsTheLaterTurns() = runTest {
+        val store = ConversationStore(tmp.newFolder())
+        val source = store.newConversation()
+        val path = "/workspace/inbox/a.pdf"
+        val original = "看看\n附件:$path(2 B)"
+        store.append(source, Turn(original, "好", "succeeded"))
+        store.append(source, Turn("后来的一句", "也好", "succeeded"))
+        val workspace = object : BranchWorkspace {
+            override suspend fun copyInbox(sourceId: String, targetId: String, maxBytes: Long) = BranchCopyResult(0)
+            override suspend fun copyInboxForRetry(sourceId: String, targetId: String, paths: List<String>, maxBytes: Long) =
+                paths.map { RetryAttachmentResult(it, RetryAttachmentStatus.COPIED, 2) }
+            override suspend fun checkInboxAttachments(targetId: String, paths: List<String>) =
+                paths.map { RetryAttachmentResult(it, RetryAttachmentStatus.MISSING) }
+        }
+        val vm = ChatViewModel(backgroundScope, state, stage, actions, store, branchWorkspace = workspace, shownTask = shown, activeConversations = active).also { runCurrent() }
+        vm.openConversation(source)
+        runCurrent()
+
+        assertTrue(vm.startEditMessage(0))
+        vm.input("再看看")
+        assertTrue(vm.saveEditAndResend(ok))
+        runCurrent()
+
+        // 存档和界面都还是原来的两轮,没有开始任务
+        assertEquals(listOf(original, "后来的一句"), store.turns(source).map { it.userText })
+        assertEquals(listOf(original, "后来的一句"), vm.ui.value.exchanges.map { it.goal })
+        assertTrue(calls.none { it.startsWith("start:") })
+        // 还停在编辑状态,输入框上方点名没能添加的文件
+        assertEquals(0, vm.ui.value.editing?.turnIndex)
+        assertEquals("再看看", vm.ui.value.input)
+        assertEquals(listOf("a.pdf"), vm.ui.value.rejectedAttachments.map { it.name })
+    }
+
     /** 第一轮之前没有轮次:新对话是空的;原消息带附件时提示重新添加。 */
     @Test fun branchBeforeTheFirstTurnIsEmptyAndFlagsAttachments() = runTest {
         val store = ConversationStore(tmp.newFolder())

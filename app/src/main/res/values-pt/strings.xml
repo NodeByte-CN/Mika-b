@@ -150,6 +150,10 @@
     <string name="drawer_project_delete_title">Excluir este projeto?</string>
     <string name="drawer_project_delete_body">Todas as conversas e arquivos compartilhados do espaço de trabalho em "%1$s" serão excluídos e não poderão ser recuperados.</string>
     <string name="drawer_project_actions">Ações do projeto</string>
+    <string name="drawer_project_env">Variáveis de ambiente</string>
+    <string name="drawer_project_env_title">Variáveis de ambiente · %1$s</string>
+    <string name="drawer_project_env_hint">Uma NOME=valor por linha. Todo comando executado neste projeto, incluindo tarefas e subtarefas iniciadas pelos chats dele, as recebe. Ficam guardadas criptografadas neste telefone.</string>
+    <string name="drawer_project_env_invalid">A linha %1$s não é válida: use NOME=valor; os nomes usam letras, dígitos e _ e não podem ser PATH, HOME, proxy ou outros nomes internos.</string>
     <string name="chat_project_shared">Projeto</string>
     <string name="desk_report_line">%1$s: %2$s</string>
     <string name="desk_report_started">Começou</string>

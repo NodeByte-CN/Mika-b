@@ -167,6 +167,10 @@
     <string name="drawer_project_delete_title">Bu proje silinsin mi?</string>
     <string name="drawer_project_delete_body">"%1$s" içindeki tüm sohbetler ve paylaşılan çalışma alanı dosyaları silinir ve geri alınamaz.</string>
     <string name="drawer_project_actions">Proje işlemleri</string>
+    <string name="drawer_project_env">Ortam değişkenleri</string>
+    <string name="drawer_project_env_title">Ortam değişkenleri · %1$s</string>
+    <string name="drawer_project_env_hint">Her satıra bir AD=değer yazın. Bu projede çalışan her komut, sohbetlerinden başlatılan görevler ve alt görevler dahil, bunları alır. Bu telefonda şifreli saklanır.</string>
+    <string name="drawer_project_env_invalid">%1$s. satır geçersiz: AD=değer biçimini kullanın; adlar yalnızca harf, rakam ve _ içerebilir, PATH, HOME, proxy gibi yerleşik adlar olamaz.</string>
     <string name="chat_project_shared">Proje</string>
     <string name="desk_report_line">%1$s: %2$s</string>
     <string name="desk_report_started">Başladı</string>

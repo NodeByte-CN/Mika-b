@@ -70,6 +70,8 @@ class AppDeskTaskPort(
     private val startTimeoutMs: Long = DESK_START_TIMEOUT_MS,
     /** 把前台会话工作区里用户发过的文件复制进子会话,返回放好的 (沙箱路径, 字节数)。 */
     private val carryFiles: (parent: String, child: String) -> List<Pair<String, Long>> = { _, _ -> emptyList() },
+    /** 前台会话所属的项目(已绑定或草稿里选定的);子会话跟着它进同一个项目、用同一个共享工作区。 */
+    private val projectOf: (conversation: String) -> String? = conversations::projectId,
 ) : DeskTaskPort {
     /** [adopted]:不是这里派的,是重开会话时接回的;它在不在服务里只看服务那份,不当成刚派出的占位。 */
     private class Followed(val state: MutableStateFlow<TaskState>, val queuedAt: Int?, val adopted: Boolean = false) {
@@ -107,9 +109,15 @@ class AppDeskTaskPort(
         return startIn(child, words, "")
     }
 
-    /** 开一个新的子会话,挂在前台会话 [parentConversation] 下。 */
+    /**
+     * 开一个新的子会话,挂在前台会话 [parentConversation] 下。前台会话在项目里时子会话也绑进这个项目(和分支一样),
+     * 任务就在项目的共享工作区里跑,改的文件父会话直接看得到;这时复制附件的两条路源和目标是同一个工作区,只核对不复制。
+     */
     private fun openChild(parentConversation: String): String =
-        conversations.newConversation().also { conversations.setDeskParent(it, parentConversation) }
+        conversations.newConversation().also { child ->
+            conversations.setDeskParent(child, parentConversation)
+            runCatching { projectOf(parentConversation) }.getOrNull()?.let { conversations.setProject(child, it) }
+        }
 
     /** 在子会话 [child] 里开始(或排上队)这件活;没交给任务服务时删掉子会话。 */
     @Synchronized

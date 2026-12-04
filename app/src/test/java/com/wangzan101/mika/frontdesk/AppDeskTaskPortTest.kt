@@ -74,6 +74,20 @@ class AppDeskTaskPortTest {
         assertTrue("/workspace/inbox/a.pdf" in brief)
     }
 
+    // 项目里的前台会话派出的子会话(两条派单路都一样)进同一个项目,任务用项目的共享工作区;不在项目里的照旧不绑。
+    @Test fun childrenJoinTheParentsProject() = runTest {
+        val store = ConversationStore(tmp.newFolder())
+        val pid = java.util.UUID.randomUUID().toString()
+        val port = AppDeskTaskPort(store, MutableStateFlow(emptyList()), { emptyList() }, { _, _, _ -> }, { 4 },
+            backgroundScope, { "没开始" }, { "中断了" }, projectOf = { if (it == "p") pid else null })
+        val plain = (port.dispatch("查天气", "", "p") as DispatchOutcome.Started).taskId
+        val withFiles = (port.dispatchWithFiles("p") { "看看这个文件" } as DispatchOutcome.Started).taskId
+        val elsewhere = (port.dispatch("查天气", "", "q") as DispatchOutcome.Started).taskId
+        assertEquals(pid, store.projectId(plain))
+        assertEquals(pid, store.projectId(withFiles))
+        assertNull(store.projectId(elsewhere))
+    }
+
     @Test fun noteIsCappedAtThisLayer() = runTest {
         val rig = Rig(this)
         rig.port.dispatch("查天气", "说".repeat(DESK_NOTE_MAX_CHARS + 50), "p")

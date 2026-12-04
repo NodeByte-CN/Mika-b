@@ -150,6 +150,10 @@
     <string name="drawer_project_delete_title">このプロジェクトを削除しますか？</string>
     <string name="drawer_project_delete_body">「%1$s」のすべてのチャットと共有ワークスペースのファイルが削除され、元に戻せません。</string>
     <string name="drawer_project_actions">プロジェクトの操作</string>
+    <string name="drawer_project_env">環境変数</string>
+    <string name="drawer_project_env_title">環境変数 · %1$s</string>
+    <string name="drawer_project_env_hint">1 行に 1 つ、名前=値 の形式で書きます。このプロジェクトで実行されるコマンド（チャットから開始したタスクやサブタスクを含む）すべてに渡されます。この端末に暗号化して保存されます。</string>
+    <string name="drawer_project_env_invalid">%1$s 行目が正しくありません：名前=値 の形式で、名前には英字・数字・_ のみを使い、PATH、HOME、プロキシなどの組み込み名は使えません。</string>
     <string name="chat_project_shared">プロジェクト</string>
     <string name="desk_report_line">%1$s：%2$s</string>
     <string name="desk_report_started">開始しました</string>

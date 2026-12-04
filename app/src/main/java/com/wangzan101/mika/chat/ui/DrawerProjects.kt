@@ -14,6 +14,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.mutableStateOf
 import com.wangzan101.mika.chat.Project
 import com.wangzan101.mika.chat.ProjectDeleteImpact
+import com.wangzan101.mika.chat.ProjectEnvStore
 import com.wangzan101.mika.i18n.trPlural
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -150,6 +151,45 @@ internal fun ProjectNameDialog(
         },
         confirmButton = {
             TextButton(onClick = { onSave(value.text.trim()) }, Modifier.testTag(confirmTag), enabled = ok) {
+                Text(stringResource(R.string.save))
+            }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+    )
+}
+
+/**
+ * 项目环境变量:每行一个 `名字=值`,项目里的对话和它们派出的任务、子任务在沙箱里跑命令时都带上。
+ * 有一行写得不对就不存,指出是第几行。
+ */
+@Composable
+internal fun ProjectEnvDialog(project: Project, store: ProjectEnvStore, onDismiss: () -> Unit) {
+    var value by remember(project.id) { mutableStateOf(TextFieldValue(ProjectEnvStore.format(store.get(project.id)))) }
+    var badLine by remember(project.id) { mutableStateOf<String?>(null) }
+    MikaDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.drawer_project_env_title, project.name)) },
+        text = {
+            KeyboardDismissArea {
+                MikaTextField(
+                    value, { value = it; badLine = null },
+                    Modifier.fillMaxWidth().keepsKeyboard().testTag("project-env-field"),
+                    placeholder = { Text("API_KEY=...") },
+                    minLines = 4,
+                    maxLines = 10,
+                    isError = badLine != null,
+                    supportingText = {
+                        Text(badLine?.let { stringResource(R.string.drawer_project_env_invalid, it) } ?: stringResource(R.string.drawer_project_env_hint))
+                    },
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                ProjectEnvStore.parse(value.text)
+                    .onFailure { badLine = it.message.orEmpty() }
+                    .onSuccess { vars -> store.set(project.id, vars).onSuccess { onDismiss() }.onFailure { badLine = it.message.orEmpty() } }
+            }, Modifier.testTag("confirm-project-env")) {
                 Text(stringResource(R.string.save))
             }
         },

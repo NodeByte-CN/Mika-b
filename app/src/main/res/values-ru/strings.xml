@@ -150,6 +150,10 @@
     <string name="drawer_project_delete_title">Удалить этот проект?</string>
     <string name="drawer_project_delete_body">Все чаты и общие файлы рабочего пространства в «%1$s» будут удалены без возможности восстановления.</string>
     <string name="drawer_project_actions">Действия с проектом</string>
+    <string name="drawer_project_env">Переменные окружения</string>
+    <string name="drawer_project_env_title">Переменные окружения · %1$s</string>
+    <string name="drawer_project_env_hint">По одной ИМЯ=значение в строке. Их получает каждая команда в этом проекте, включая задачи и подзадачи, запущенные из его чатов. Хранятся в зашифрованном виде на этом телефоне.</string>
+    <string name="drawer_project_env_invalid">Строка %1$s неверна: пишите ИМЯ=значение; имя — только буквы, цифры и _, и не может быть PATH, HOME, прокси и другими встроенными именами.</string>
     <string name="chat_project_shared">Проект</string>
     <string name="desk_report_line">%1$s: %2$s</string>
     <string name="desk_report_started">Начато</string>

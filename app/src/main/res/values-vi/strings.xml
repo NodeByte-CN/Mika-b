@@ -167,6 +167,10 @@
     <string name="drawer_project_delete_title">Xóa dự án này?</string>
     <string name="drawer_project_delete_body">Tất cả cuộc trò chuyện và tệp trong không gian làm việc dùng chung thuộc "%1$s" sẽ bị xóa và không thể khôi phục.</string>
     <string name="drawer_project_actions">Thao tác với dự án</string>
+    <string name="drawer_project_env">Biến môi trường</string>
+    <string name="drawer_project_env_title">Biến môi trường · %1$s</string>
+    <string name="drawer_project_env_hint">Mỗi dòng một TÊN=giá trị. Mọi lệnh chạy trong dự án này, kể cả tác vụ và tác vụ con bắt đầu từ các cuộc trò chuyện của nó, đều nhận được. Được lưu mã hóa trên điện thoại này.</string>
+    <string name="drawer_project_env_invalid">Dòng %1$s không hợp lệ: hãy viết TÊN=giá trị; tên chỉ gồm chữ, số và _, không được là PATH, HOME, proxy hay các tên dựng sẵn khác.</string>
     <string name="chat_project_shared">Dự án</string>
     <string name="desk_report_line">%1$s: %2$s</string>
     <string name="desk_report_started">Đã bắt đầu</string>

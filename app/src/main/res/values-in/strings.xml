@@ -150,6 +150,10 @@
     <string name="drawer_project_delete_title">Hapus proyek ini?</string>
     <string name="drawer_project_delete_body">Semua obrolan dan berkas ruang kerja bersama di "%1$s" akan dihapus dan tidak dapat dipulihkan.</string>
     <string name="drawer_project_actions">Tindakan proyek</string>
+    <string name="drawer_project_env">Variabel lingkungan</string>
+    <string name="drawer_project_env_title">Variabel lingkungan · %1$s</string>
+    <string name="drawer_project_env_hint">Satu NAMA=nilai per baris. Setiap perintah yang berjalan di proyek ini, termasuk tugas dan subtugas yang dimulai dari obrolannya, mendapatkannya. Disimpan terenkripsi di ponsel ini.</string>
+    <string name="drawer_project_env_invalid">Baris %1$s tidak valid: gunakan NAMA=nilai; nama hanya berisi huruf, angka, dan _, serta tidak boleh PATH, HOME, proxy, atau nama bawaan lainnya.</string>
     <string name="chat_project_shared">Proyek</string>
     <string name="desk_report_line">%1$s: %2$s</string>
     <string name="desk_report_started">Dimulai</string>

@@ -150,6 +150,10 @@
     <string name="drawer_project_delete_title">هل تريد حذف هذا المشروع؟</string>
     <string name="drawer_project_delete_body">سيتم حذف جميع المحادثات وملفات مساحة العمل المشتركة في "%1$s" ولا يمكن استعادتها.</string>
     <string name="drawer_project_actions">إجراءات المشروع</string>
+    <string name="drawer_project_env">متغيرات البيئة</string>
+    <string name="drawer_project_env_title">متغيرات البيئة · %1$s</string>
+    <string name="drawer_project_env_hint">سطر واحد لكل الاسم=القيمة. يحصل عليها كل أمر يعمل في هذا المشروع، بما في ذلك المهام والمهام الفرعية التي تبدأ من محادثاته. تُحفظ مشفّرة على هذا الهاتف.</string>
+    <string name="drawer_project_env_invalid">السطر %1$s غير صالح: اكتب الاسم=القيمة؛ يتكوّن الاسم من أحرف وأرقام و _ فقط، ولا يمكن أن يكون PATH أو HOME أو الوكيل أو غيرها من الأسماء المدمجة.</string>
     <string name="chat_project_shared">مشروع</string>
     <string name="desk_report_line">%1$s: %2$s</string>
     <string name="desk_report_started">بدأت</string>

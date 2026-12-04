@@ -150,6 +150,10 @@
     <string name="drawer_project_delete_title">이 프로젝트를 삭제할까요?</string>
     <string name="drawer_project_delete_body">"%1$s"의 모든 대화와 공유 작업 공간 파일이 삭제되며 복구할 수 없습니다.</string>
     <string name="drawer_project_actions">프로젝트 작업</string>
+    <string name="drawer_project_env">환경 변수</string>
+    <string name="drawer_project_env_title">환경 변수 · %1$s</string>
+    <string name="drawer_project_env_hint">한 줄에 하나씩 이름=값 형식으로 적습니다. 이 프로젝트에서 실행되는 모든 명령(채팅에서 시작한 작업과 하위 작업 포함)에 전달됩니다. 이 휴대폰에 암호화되어 저장됩니다.</string>
+    <string name="drawer_project_env_invalid">%1$s번째 줄이 올바르지 않습니다: 이름=값 형식이어야 하며, 이름에는 영문자·숫자·_만 쓸 수 있고 PATH, HOME, 프록시 등 기본 이름은 쓸 수 없습니다.</string>
     <string name="chat_project_shared">프로젝트</string>
     <string name="desk_report_line">%1$s: %2$s</string>
     <string name="desk_report_started">시작했어요</string>

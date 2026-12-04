@@ -151,6 +151,10 @@
     <string name="drawer_project_delete_title">این پروژه حذف شود؟</string>
     <string name="drawer_project_delete_body">تمام گفت‌وگوها و فایل‌های فضای کاری مشترک در «%1$s» حذف می‌شوند و قابل بازیابی نیستند.</string>
     <string name="drawer_project_actions">عملیات پروژه</string>
+    <string name="drawer_project_env">متغیرهای محیطی</string>
+    <string name="drawer_project_env_title">متغیرهای محیطی · %1$s</string>
+    <string name="drawer_project_env_hint">هر خط یک نام=مقدار. هر فرمانی که در این پروژه اجرا شود، از جمله کارها و زیرکارهایی که از گفتگوهای آن شروع می‌شوند، آن‌ها را می‌گیرد. به‌صورت رمزگذاری‌شده روی این گوشی ذخیره می‌شود.</string>
+    <string name="drawer_project_env_invalid">خط %1$s نامعتبر است: به شکل نام=مقدار بنویسید؛ نام فقط حرف، رقم و _ دارد و نمی‌تواند PATH، HOME، پراکسی یا دیگر نام‌های داخلی باشد.</string>
     <string name="chat_project_shared">پروژه</string>
     <string name="desk_report_line">%1$s: %2$s</string>
     <string name="desk_report_started">شروع شد</string>

@@ -71,6 +71,7 @@ class DeskRegistry(
             { tr(R.string.desk_task_not_started) },
             { tr(R.string.task_interrupted) },
             carryFiles = { parent, child -> runBlocking { carryInboxFiles(AndroidBranchWorkspace(app), parent, child) } },
+            projectOf = app.workspaceResolver::projectIdOf,
         ),
         DeskNotifier(app.conversations) { DeskNotifier.post(app, it) },
         AppDeskMemory(

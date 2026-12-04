@@ -150,6 +150,10 @@
     <string name="drawer_project_delete_title">删除这个项目？</string>
     <string name="drawer_project_delete_body">项目「%1$s」里的全部对话和共享工作区文件都会被删掉，没法找回。</string>
     <string name="drawer_project_actions">项目操作</string>
+    <string name="drawer_project_env">环境变量</string>
+    <string name="drawer_project_env_title">环境变量 · %1$s</string>
+    <string name="drawer_project_env_hint">每行一个 名字=值。项目里跑的命令都会带上，包括项目对话派出的任务和子任务。加密保存在这台手机上。</string>
+    <string name="drawer_project_env_invalid">第 %1$s 行写得不对：要写成 名字=值，名字只用字母、数字和下划线，不能是 PATH、HOME、代理等内置的名字。</string>
     <string name="chat_project_shared">项目</string>
     <string name="desk_report_line">%1$s：%2$s</string>
     <string name="desk_report_started">开始做了</string>

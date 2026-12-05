@@ -19,8 +19,8 @@ android {
         applicationId = "com.wangzan101.mika"
         minSdk = 29
         targetSdk = 35
-        versionCode = 54
-        versionName = "0.1.53"
+        versionCode = 55
+        versionName = "0.1.54"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "GIT_HASH", "\"$gitHash\"")
         // 关于页版本号后的 Beta 标记;出正式版时改成 false
@@ -161,6 +161,44 @@ dependencies {
 androidComponents {
     beforeVariants { variant -> if (variant.buildType != "debug") variant.enableUnitTest = false }
 }
+
+// 发布包签名:assembleRelease 出包后接着用发布密钥签,并带上从旧证书(早期版本用的本机调试证书)换到发布密钥的
+// 证明 signing/mika.lineage,装着旧版的手机能直接覆盖升级。密钥和密码只放在本机 ~/.gradle/gradle.properties
+// (mikaReleaseStoreFile / mikaReleaseStorePassword / mikaReleaseKeyAlias / mikaOldStoreFile),缺了就跳过,
+// 产物仍只是 *-unsigned.apk。签好的包:outputs/apk/release/Mika-v<版本>.apk、Mika-v<版本>-arm64.apk。说明见 docs/dev/release.md
+val releaseSigning: Map<String, String?> =
+    listOf("mikaReleaseStoreFile", "mikaReleaseStorePassword", "mikaReleaseKeyAlias", "mikaOldStoreFile")
+        .associateWith { providers.gradleProperty(it).orNull }
+val signReleaseApks by tasks.registering {
+    description = "Signs the release APKs with the release key and the rotation lineage from the old certificate."
+    onlyIf { releaseSigning.values.all { it != null } }
+    val version = android.defaultConfig.versionName
+    val dir = layout.buildDirectory.dir("outputs/apk/release")
+    val lineage = file("signing/mika.lineage")
+    val apksigner = android.sdkDirectory.resolve("build-tools/${android.buildToolsVersion}/apksigner")
+    doLast {
+        val out = dir.get().asFile
+        mapOf("universal" to "Mika-v$version.apk", "arm64-v8a" to "Mika-v$version-arm64.apk").forEach { (abi, name) ->
+            val signed = out.resolve(name)
+            val process = ProcessBuilder(
+                apksigner.path, "sign",
+                // 第一个签名者是旧证书:v1/v2 签名和换钥证明都要它
+                "--ks", releaseSigning.getValue("mikaOldStoreFile"), "--ks-pass", "pass:android",
+                "--ks-key-alias", "androiddebugkey", "--key-pass", "pass:android",
+                "--next-signer", "--ks", releaseSigning.getValue("mikaReleaseStoreFile"),
+                "--ks-pass", "env:MIKA_RELEASE_STORE_PASSWORD", "--ks-key-alias", releaseSigning.getValue("mikaReleaseKeyAlias"),
+                "--lineage", lineage.path,
+                // 默认只在 Android 13+ 换用新密钥;minSdk 29 的手机都认 v3 换钥,统一从 Android 9 起用新密钥
+                "--rotation-min-sdk-version", "28",
+                "--out", signed.path, out.resolve("app-$abi-release-unsigned.apk").path,
+            ).inheritIO()
+            process.environment()["MIKA_RELEASE_STORE_PASSWORD"] = releaseSigning.getValue("mikaReleaseStorePassword")
+            check(process.start().waitFor() == 0) { "apksigner failed for $name" }
+            out.resolve("$name.idsig").delete()
+        }
+    }
+}
+tasks.matching { it.name == "assembleRelease" }.configureEach { finalizedBy(signReleaseApks) }
 
 // LicensesTest 读仓库的 licenses/THIRD_PARTY_NOTICES.md:让它参与测试的增量判断
 tasks.withType<Test>().configureEach {

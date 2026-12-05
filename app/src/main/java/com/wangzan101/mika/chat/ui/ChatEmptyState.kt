@@ -21,6 +21,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -28,7 +29,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.imeAnimationTarget
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -59,7 +60,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.wangzan101.mika.settings.RecommendedTask
+import com.wangzan101.mika.ui.components.keepsKeyboard
 import com.wangzan101.mika.ui.theme.MikaIcons
+import com.wangzan101.mika.ui.theme.MikaMotion
 import com.wangzan101.mika.ui.theme.MikaTheme
 import com.wangzan101.mika.ui.theme.MikaType
 import kotlinx.coroutines.Dispatchers
@@ -70,12 +73,15 @@ import java.time.LocalTime
  * 空对话:上面是 App 星云,下面是问候、一句价值主张和一条跟着星云换的示例(推广按顺序最先出)。
  * 键盘弹起时星云停下变淡,输入框还空着就在它上方出一排示例。点示例或星云里的图标,把提示词填进输入框。
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun EmptyState(
     conversation: String?,
     modifier: Modifier = Modifier,
     reduceMotion: Boolean = false,
     inputEmpty: Boolean = true,
+    /** 输入框此刻有焦点:失焦的那一刻建议栏就开始退,不等收键盘的动画放完。 */
+    fieldFocused: Boolean = false,
     onPick: (RecommendedTask) -> Unit,
 ) {
     val c = MikaTheme.colors
@@ -86,9 +92,12 @@ internal fun EmptyState(
     val ideas by produceState<EmptyIdeas?>(null, seed) {
         value = withContext(Dispatchers.IO) { loadEmptyIdeas(context, kotlin.random.Random(seed)) }
     }
-    // 看键盘实际占的高度,弹起来就当用户要开始打字了
-    val typing = WindowInsets.ime.getBottom(LocalDensity.current) > 0
-    val dim by animateFloatAsState(if (typing) 0.32f else 1f, if (reduceMotion) snap() else tween(450), label = "nebula-dim")
+    val density = LocalDensity.current
+    // 键盘动画的目标高度:开始收起时它先变 0(焦点还在),建议栏跟着这一刻退,和收键盘的动画一起放
+    val keyboardStaying = WindowInsets.imeAnimationTarget.getBottom(density) > 0
+    // 正在输入:有焦点且键盘没在收。星云变暗和建议栏用同一个信号,退出聚焦时一起动,不等键盘收完
+    val active = fieldFocused && keyboardStaying
+    val dim by animateFloatAsState(if (active) 0.32f else 1f, if (reduceMotion) snap() else tween(360, easing = MikaMotion.Decelerate), label = "nebula-dim")
     var linked by remember(conversation) { mutableStateOf<Linked?>(null) }
     Column(modifier.fillMaxSize()) {
         Box(Modifier.weight(1f).fillMaxWidth().graphicsLayer { alpha = dim }) {
@@ -97,7 +106,7 @@ internal fun EmptyState(
                 val enter = remember(all) { Animatable(if (reduceMotion) 1f else 0f) }
                 LaunchedEffect(all) { enter.animateTo(1f, tween(520)) }
                 AppNebula(
-                    all.apps, all.promos, paused = typing, reduceMotion = reduceMotion,
+                    all.apps, all.promos, paused = active, reduceMotion = reduceMotion,
                     onShow = { idea, promo, tint -> linked = Linked(idea, promo) },
                     onTap = { app -> app.idea?.let { onPick(it.task) } },
                     modifier = Modifier.fillMaxSize().graphicsLayer {
@@ -123,9 +132,10 @@ internal fun EmptyState(
         }
         Spacer(Modifier.weight(0.2f))
         val suggestions = ideas?.suggestions.orEmpty()
-        AnimatedVisibility(typing && inputEmpty && suggestions.isNotEmpty(), enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
+        AnimatedVisibility(fieldFocused && keyboardStaying && inputEmpty && suggestions.isNotEmpty(), enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
             Row(
-                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = ComposerInset).padding(bottom = 8.dp).testTag("empty-suggestions"),
+                // 建议栏是输入的一部分:在上面滑动、点选都不收起键盘
+                Modifier.fillMaxWidth().keepsKeyboard().horizontalScroll(rememberScrollState()).padding(horizontal = ComposerInset).padding(bottom = 8.dp).testTag("empty-suggestions"),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) { suggestions.forEach { Pill(it, onPick) } }
         }

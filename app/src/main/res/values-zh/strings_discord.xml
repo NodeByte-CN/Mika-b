@@ -11,7 +11,7 @@
     <string name="discord_entry_reconnecting">重连中…</string>
     <string name="discord_step1_title">第 1 步 · 创建并验证机器人</string>
     <string name="discord_open_portal">打开开发者后台</string>
-    <string name="discord_token_label">Bot Token</string>
+    <string name="discord_token_label">机器人令牌</string>
     <string name="discord_token_placeholder">粘贴你的 Discord 机器人令牌</string>
     <string name="discord_paste">粘贴</string>
     <string name="discord_verify_token">验证令牌</string>

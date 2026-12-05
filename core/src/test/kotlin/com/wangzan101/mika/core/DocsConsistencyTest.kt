@@ -124,6 +124,9 @@ class DocsConsistencyTest {
     private fun pathExists(rel: String): Boolean {
         val clean = rel.removePrefix("./").trimEnd('/')
         if (clean.isEmpty() || clean in runtimeOnly) return true
+        // 经过 build/、dist/ 这类目录的是构建产物,不在仓库里,不核对;
+        // 不能拿磁盘上有没有来判断,否则本机编译过就通过、CI 的干净检出就失败
+        if (clean.split('/').any { it in skipDirs }) return true
         val dir = rel.endsWith("/")
         // 中间用 ... 省略的写法:开头是真目录前缀,结尾是某个文件路径的结尾(可不带扩展名)
         if ("..." in clean) {
@@ -201,6 +204,15 @@ class DocsConsistencyTest {
         // 前台的工具(聊天、通话都注册)文档里提到时算存在
         assertTrue(sessionToolNames.containsAll(listOf("dispatch_task", "add_to_task", "answer_task", "cancel_task", "ask_owner")))
         assertTrue(spans(docs().joinToString("\n") { it.readText() }).size > 50)
+    }
+
+    @Test fun buildOutputsAreNotCheckedAgainstTheDisk() {
+        // 本机编译过和 CI 干净检出的结果要一样:构建产物的路径一律不核对,真的源码路径照样核对
+        listOf("app/build/outputs/apk/release/", "core/build/reports/tests/repoTest/index.html", "app/build/nope.apk").forEach {
+            assertTrue(it, pathExists(it))
+        }
+        assertTrue(pathExists("app/build.gradle.kts"))
+        assertTrue(!pathExists("app/src/main/java/NoSuchFile.kt"))
     }
 
     @Test fun docsMentionOnlyThingsThatExist() {

@@ -125,6 +125,14 @@ class StopSummaryTest {
         assertTrue(facts.contains("中间省略"))
     }
 
+    @Test fun longRunOmissionMarkerFollowsAppLanguage() {
+        val many = (1..100).flatMap { listOf(said(it, "phone_tap"), act(it, "phone_tap", "com.a.b")) }
+        val facts = StopSummary.facts("Tap through the list", many, null, language = "en")
+        assertFalse(facts, facts.contains("中间省略"))
+        assertTrue(facts, facts.contains("…(40 omitted)…"))
+        assertTrue(StopSummary.facts("g", many, null, language = "zh-Hans").contains("…(中间省略 40 件)…"))
+    }
+
     @Test fun fallsBackToMainModelThenToPlainText() = runTest {
         val main = FakeModel(answerReply("主模型写的"))
         assertEquals("主模型写的", StopSummary(FakeModel(IllegalStateException("down")), main).summarize("g", greeting, null))

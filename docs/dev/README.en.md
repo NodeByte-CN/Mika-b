@@ -43,6 +43,7 @@ Apart from the knowledge format, the developer docs are in Chinese for now.
 | [live-asr.md](live-asr.md) | Qwen live speech recognition: deploying your own recognition server, and using Alibaba Cloud Bailian |
 | [wechat-images.md](wechat-images.md) | Receiving and sending images in the WeChat self-chat channel |
 | [adb-logs.md](adb-logs.md) | Reading full run logs from a USB-connected phone with the Mika Logs build |
+| [release.md](release.md) | Cutting a release: version bump, signed APKs, GitHub release; the release key, rotation lineage and backups (Chinese) |
 
 ## Records
 

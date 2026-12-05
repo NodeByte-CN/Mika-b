@@ -41,6 +41,7 @@
 | [live-asr.md](live-asr.md) | 千问实时语音识别：自建识别服务怎么部署，以及接阿里云百炼 |
 | [wechat-images.md](wechat-images.md) | 微信本人私聊通道里收发图片 |
 | [adb-logs.md](adb-logs.md) | 用 Mika Logs 检查包在 USB 连接的手机上读取完整运行日志 |
+| [release.md](release.md) | 发版：改版本号、出签名包、发布到 GitHub；发布密钥、换钥证明和备份 |
 
 ## 记录
 

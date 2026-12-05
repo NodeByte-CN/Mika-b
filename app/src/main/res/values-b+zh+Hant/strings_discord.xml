@@ -11,7 +11,7 @@
     <string name="discord_entry_reconnecting">重新連線中…</string>
     <string name="discord_step1_title">第 1 步 · 建立並驗證機器人</string>
     <string name="discord_open_portal">開啟開發者後台</string>
-    <string name="discord_token_label">Bot Token</string>
+    <string name="discord_token_label">機器人權杖</string>
     <string name="discord_token_placeholder">貼上你的 Discord 機器人權杖</string>
     <string name="discord_paste">貼上</string>
     <string name="discord_verify_token">驗證權杖</string>

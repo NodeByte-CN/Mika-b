@@ -11,7 +11,7 @@
     <string name="discord_entry_reconnecting">Переподключение…</string>
     <string name="discord_step1_title">Шаг 1 · Создайте и проверьте бота</string>
     <string name="discord_open_portal">Открыть Developer Portal</string>
-    <string name="discord_token_label">Bot Token</string>
+    <string name="discord_token_label">Токен бота</string>
     <string name="discord_token_placeholder">Вставьте токен бота Discord</string>
     <string name="discord_paste">Вставить</string>
     <string name="discord_verify_token">Проверить токен</string>

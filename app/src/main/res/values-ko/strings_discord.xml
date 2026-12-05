@@ -11,7 +11,7 @@
     <string name="discord_entry_reconnecting">다시 연결 중…</string>
     <string name="discord_step1_title">1단계 · 봇 생성 및 확인</string>
     <string name="discord_open_portal">Developer Portal 열기</string>
-    <string name="discord_token_label">Bot Token</string>
+    <string name="discord_token_label">봇 토큰</string>
     <string name="discord_token_placeholder">Discord 봇 토큰 붙여넣기</string>
     <string name="discord_paste">붙여넣기</string>
     <string name="discord_verify_token">토큰 확인</string>

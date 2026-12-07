@@ -1,5 +1,6 @@
 package com.wangzan101.mika.core.agent
 
+import com.wangzan101.mika.core.model.takeWhole
 import com.wangzan101.mika.core.model.TokenEstimate
 import com.wangzan101.mika.core.agent.StepSummary
 import com.wangzan101.mika.core.model.Author
@@ -266,7 +267,7 @@ class ContextCompressor(
 
     /** 开头里用户的原话(不在上下文外壳里的那条)。 */
     private fun goal(head: List<Message>): String = head.firstOrNull { it.author == Author.User }
-        ?.parts?.filterIsInstance<Part.Text>()?.firstOrNull()?.text?.replace('\n', ' ')?.trim()?.let { if (it.length <= GOAL_LIMIT) it else it.take(GOAL_LIMIT) + "…" }
+        ?.parts?.filterIsInstance<Part.Text>()?.firstOrNull()?.text?.replace('\n', ' ')?.trim()?.let { if (it.length <= GOAL_LIMIT) it else it.takeWhole(GOAL_LIMIT) + "…" }
         .orEmpty()
 
     /** 这一轮成功的工具结果。 */
@@ -320,7 +321,7 @@ class ContextCompressor(
 
     private fun clip(s: String): String {
         val one = s.replace('\n', ' ').trim()
-        return if (one.length <= TARGET_LIMIT) one else one.take(TARGET_LIMIT) + "…"
+        return if (one.length <= TARGET_LIMIT) one else one.takeWhole(TARGET_LIMIT) + "…"
     }
 
     private fun parse(json: String): JsonObject? = try {

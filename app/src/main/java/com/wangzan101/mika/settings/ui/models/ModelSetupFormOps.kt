@@ -111,7 +111,7 @@ fun ModelSetupViewModel.testAndSave() {
     testJob?.cancel()
     _state.update { it.copy(form = it.form.copy(test = ListState.Running), probeNote = null, pickToProbe = null) }
     testJob = scope.launch {
-        val baseUrl = f.baseUrl.trim()
+        val baseUrl = Provider.cleanBaseUrl(f.baseUrl) ?: f.baseUrl.trim()
         val typed = f.typedModel
         val models = when (val r = listSafely { store.listModels(f.kind, baseUrl, key.ifEmpty { null }, f.sessionHeader) }) {
             is ModelListResult.Ok -> r.models
@@ -181,7 +181,7 @@ fun ModelSetupViewModel.saveWithoutTest() {
     testJob?.cancel()
     _state.update { it.copy(form = it.form.copy(test = ListState.Running), probeNote = null, pickToProbe = null) }
     testJob = scope.launch {
-        val baseUrl = f.baseUrl.trim()
+        val baseUrl = Provider.cleanBaseUrl(f.baseUrl) ?: f.baseUrl.trim()
         val typed = f.typedModel
         try {
             withContext(io) {

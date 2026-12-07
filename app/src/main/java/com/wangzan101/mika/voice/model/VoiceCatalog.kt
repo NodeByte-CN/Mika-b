@@ -82,6 +82,12 @@ enum class TtsProtocol {
     TencentVoice,
     /** iFlytek online synthesis WebSocket (signed URL). */
     XfyunSynthesis,
+    /**
+     * Speech from an OpenAI-shaped `chat/completions` endpoint (Xiaomi MiMo TTS first): the text to read goes in an
+     * assistant message, `audio` carries voice and format, the reply's `choices[0].message.audio.data` is base64 audio.
+     * `endpoint` is the API base (`…/v1`) or the full `…/chat/completions` URL.
+     */
+    ChatCompletionsAudio,
 }
 
 /** How the two call features turn speech into a reply. */

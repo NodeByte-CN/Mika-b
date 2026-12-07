@@ -67,7 +67,8 @@ internal fun ChatMoreMenu(
                 Icon(MikaIcons.More, label, Modifier.size(MikaSize.Icon), tint = c.ink)
             }
         }
-        DropdownMenu(open, { open = false }) {
+        // 圆角跟着顶栏那几块按钮走(TopBarShape,14dp),不再用卡片那档 16dp
+        DropdownMenu(open, { open = false }, shape = TopBarShape) {
             MenuRow(R.string.chat_new, MikaIcons.New, "chat-menu-new") { open = false; onNew() }
             MenuRow(R.string.voicecall_records, MikaIcons.Clock, "chat-menu-records") { open = false; onRecords() }
             MenuRow(R.string.chat_menu_tasks, MikaIcons.ListChecks, "chat-menu-tasks") { open = false; onTasks() }

@@ -20,7 +20,7 @@
     <string name="voice_catalog_access_key">アクセスキー</string>
     <string name="voice_catalog_service_name">サービス名</string>
     <string name="voice_catalog_model_id">モデル ID</string>
-    <string name="voice_catalog_model_id_hint">例：gpt-4o-transcribe または任意の識別子</string>
+    <string name="voice_catalog_model_id_hint">例：gpt-transcribe または任意の識別子</string>
     <string name="voice_catalog_display_name">表示名</string>
     <string name="voice_catalog_capabilities">能力</string>
     <string name="voice_catalog_cap_stt">音声認識</string>
@@ -56,6 +56,7 @@
     <string name="voice_catalog_system_tts_name">Android システム音声合成</string>
     <string name="voice_catalog_protocol_tts_openai_speech">OpenAI 音声</string>
     <string name="voice_catalog_protocol_tts_gemini_tts">Gemini TTS</string>
+    <string name="voice_catalog_protocol_tts_chat_completions_audio">Chat Completions 音声</string>
     <string name="voice_catalog_protocol_realtime_volc_duplex">Volc 双方向</string>
     <string name="voice_catalog_protocol_realtime_openai_realtime">OpenAI リアルタイム</string>
     <string name="voice_catalog_tts_sample">こんにちは、これは音声テストです。</string>

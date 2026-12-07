@@ -17,6 +17,7 @@ from pathlib import Path
 PRESETS = {
     "https://api.deepseek.com": ["deepseek"],
     "https://dashscope.aliyuncs.com/compatible-mode/v1": ["alibaba-cn", "alibaba"],
+    "https://token-plan.cn-beijing.maas.aliyuncs.com/compatible-mode/v1": ["alibaba-token-plan-cn", "alibaba-cn"],
     "https://api.moonshot.cn/v1": ["moonshotai-cn", "moonshotai"],
     "https://open.bigmodel.cn/api/paas/v4": ["zhipuai"],
     "https://open.bigmodel.cn/api/coding/paas/v4": ["zhipuai-coding-plan", "zhipuai"],

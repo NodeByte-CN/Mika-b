@@ -241,6 +241,10 @@
     <string name="mcp_manage_reauthorize">Yeniden oturum aç</string>
     <string name="mcp_manage_replace">Kimlik bilgilerini değiştir</string>
     <string name="mcp_manage_replace_hint">Mevcut değeri korumak için alanı boş bırakın.</string>
+    <string name="mcp_manage_replace_single_hint">Mevcut değeri değiştirmek için yeni kimlik bilgisini girin.</string>
+    <string name="mcp_manage_clear_token">Kayıtlı belirteci temizle</string>
+    <string name="mcp_clear_token_title">Kayıtlı erişim belirteci temizlensin mi?</string>
+    <string name="mcp_clear_token_body">Bu sunucu için bu telefonda kayıtlı erişim belirtecini kaldırır. Sonraki istekler belirteç olmadan bağlanır.</string>
     <string name="mcp_manage_edit">Ayrıntıları düzenle</string>
     <string name="mcp_manage_delete_note">Silme, bu sunucuyu ve kayıtlı kimlik bilgilerini Mika\'dan kaldırır. Hizmetin resmî sitesinde verdiğiniz erişimi iptal etmez.</string>
     <string name="mcp_custom_headers">İstek başlıkları</string>

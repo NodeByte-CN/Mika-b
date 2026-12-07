@@ -28,6 +28,10 @@ object ProviderVoiceOffers {
                 VoiceModel(service, GEMINI_STT, GEMINI_STT, stt = SttBinding(SttProtocol.GeminiInline)),
                 VoiceModel(service, GEMINI_TTS, GEMINI_TTS, tts = TtsBinding(TtsProtocol.GeminiTts)),
             )
+            url.host == MIMO_HOST && provider.kind == ProviderConfig.Kind.OpenAiCompat -> listOf(
+                VoiceModel(service, VoiceVendors.MIMO_TTS, VoiceVendors.MIMO_TTS, tts = TtsBinding(TtsProtocol.ChatCompletionsAudio,
+                    voice = VoiceVendors.MIMO_VOICES.first(), voices = VoiceVendors.MIMO_VOICES)),
+            )
             else -> emptyList()
         }
     }
@@ -64,10 +68,11 @@ object ProviderVoiceOffers {
 
     private const val OPENAI_HOST = "api.openai.com"
     private const val GEMINI_HOST = "generativelanguage.googleapis.com"
+    private const val MIMO_HOST = "api.xiaomimimo.com"
     private val OPENAI_KINDS = setOf(ProviderConfig.Kind.OpenAiCompat, ProviderConfig.Kind.OpenAiResponses)
-    private const val OPENAI_STT = "gpt-4o-transcribe"
+    private const val OPENAI_STT = "gpt-transcribe"
     private const val OPENAI_TTS = "gpt-4o-mini-tts"
-    private const val OPENAI_REALTIME = "gpt-realtime"
+    private const val OPENAI_REALTIME = "gpt-realtime-2.1"
     private const val GEMINI_STT = "gemini-2.5-flash"
     private const val GEMINI_TTS = "gemini-2.5-flash-preview-tts"
 }

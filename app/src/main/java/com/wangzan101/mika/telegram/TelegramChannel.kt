@@ -2,6 +2,7 @@ package com.wangzan101.mika.telegram
 
 import android.util.Log
 import com.wangzan101.mika.channel.ChannelInbox
+import com.wangzan101.mika.channel.ChannelPlaceholders
 import com.wangzan101.mika.core.agent.AttachmentLines
 import com.wangzan101.mika.core.cap.telegram.TelegramAccount
 import com.wangzan101.mika.core.cap.telegram.TelegramApi
@@ -39,6 +40,7 @@ class TelegramChannel(
     override val supportsImages = true
     @Volatile private var sink: ChannelInputSink? = null
     private val pollLock = Mutex()
+    private val placeholders = ChannelPlaceholders<Long>()
     private val inbox = ChannelInbox(ID, activeAsk) { peer, notice ->
         reportImageFailure?.invoke(peer, notice) ?: send(peer, notice)
     }
@@ -70,7 +72,9 @@ class TelegramChannel(
                 if (delivery is Delivery.Progress) {
                     runCatching { api.sendChatAction(account.botToken, account.ownerChatId, "typing") }
                 }
-                api.sendMessage(account.botToken, account.ownerChatId, text)
+                val sentId = api.sendMessage(account.botToken, account.ownerChatId, text)
+                placeholders.sent(delivery, sentId)
+                placeholders.retire(delivery) { api.deleteMessage(account.botToken, account.ownerChatId, it) }
                 SendOutcome.Delivered
             } catch (e: CancellationException) {
                 throw e

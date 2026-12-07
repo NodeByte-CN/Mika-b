@@ -32,10 +32,12 @@ fun samePath(a: Route, b: Route): Boolean =
 
 /**
  * 替换同模板旧路线时新路线带上什么:成功计数取最大;路径没变就沿用失误计数和停用状态
- * (同一条路之前在哪一步对不上,换个新记录不该抹掉);路径变了是新做法,失误计数从零开始。
+ * (同一条路之前在哪一步对不上,换个新记录不该抹掉);路径变了是新做法,失误计数从零开始。名字新路线没有就沿用旧的。
  */
 fun replacing(r: Route, old: List<Route>): Route {
     val successes = maxOf(r.successes, old.maxOfOrNull { it.successes } ?: 0)
-    val same = old.firstOrNull { samePath(it, r) } ?: return r.copy(successes = successes)
-    return r.copy(successes = successes, consecutiveMisses = same.consecutiveMisses, missStep = same.missStep, disabled = same.disabled)
+    // 名字(导入时取的标题)新路线没有就沿用旧的
+    val title = r.title ?: old.firstNotNullOfOrNull { it.title }
+    val same = old.firstOrNull { samePath(it, r) } ?: return r.copy(successes = successes, title = title)
+    return r.copy(successes = successes, consecutiveMisses = same.consecutiveMisses, missStep = same.missStep, disabled = same.disabled, title = title)
 }

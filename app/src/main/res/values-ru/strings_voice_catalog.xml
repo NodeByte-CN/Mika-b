@@ -20,7 +20,7 @@
     <string name="voice_catalog_access_key">Ключ доступа</string>
     <string name="voice_catalog_service_name">Название сервиса</string>
     <string name="voice_catalog_model_id">ID модели</string>
-    <string name="voice_catalog_model_id_hint">Например gpt-4o-transcribe или свой идентификатор</string>
+    <string name="voice_catalog_model_id_hint">Например gpt-transcribe или свой идентификатор</string>
     <string name="voice_catalog_display_name">Отображаемое имя</string>
     <string name="voice_catalog_capabilities">Возможности</string>
     <string name="voice_catalog_cap_stt">Речь в текст</string>
@@ -56,6 +56,7 @@
     <string name="voice_catalog_system_tts_name">Синтез речи системы Android</string>
     <string name="voice_catalog_protocol_tts_openai_speech">Речь OpenAI</string>
     <string name="voice_catalog_protocol_tts_gemini_tts">Gemini TTS</string>
+    <string name="voice_catalog_protocol_tts_chat_completions_audio">Аудио Chat Completions</string>
     <string name="voice_catalog_protocol_realtime_volc_duplex">Volc дуплекс</string>
     <string name="voice_catalog_protocol_realtime_openai_realtime">OpenAI в реальном времени</string>
     <string name="voice_catalog_tts_sample">Привет, это проверка голоса.</string>

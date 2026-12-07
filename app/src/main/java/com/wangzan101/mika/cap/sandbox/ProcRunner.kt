@@ -5,6 +5,8 @@ import com.wangzan101.mika.core.net.LocalHosts
 import com.wangzan101.mika.core.workspace.SandboxPaths
 import java.io.File
 import java.io.InputStream
+import java.nio.file.Files
+import java.nio.file.LinkOption
 import java.time.ZoneId
 import java.time.ZoneOffset
 import java.util.Locale
@@ -54,6 +56,8 @@ object ProcRunner {
         addAll(devices)
         addAll(listOf("-b", "/proc", "-b", "/sys"))
         for (s in standIns) addAll(listOf("-b", "${File(dirs.procStandIns, s).path}:/proc/$s"))
+        // 家目录在根文件系统之外([SandboxDirs.ensureHome]);还没搬成时不绑,照旧用根文件系统里的 /root
+        if (Files.isDirectory(dirs.home.toPath(), LinkOption.NOFOLLOW_LINKS)) addAll(listOf("-b", "${dirs.home.path}:${SandboxPaths.HOME}"))
         addAll(
             listOf(
                 "-b", "${workspace.path}:${SandboxPaths.WORKSPACE}",
@@ -76,7 +80,7 @@ object ProcRunner {
     ): Map<String, String> = buildMap {
         put("PROOT_LOADER", dirs.lib("libproot_loader.so").path)
         put("PROOT_TMP_DIR", dirs.tmp.path)
-        put("HOME", "/root")
+        put("HOME", SandboxPaths.HOME)
         put("PATH", PATH)
         put("LANG", "C.UTF-8")
         put("TMPDIR", "/tmp")

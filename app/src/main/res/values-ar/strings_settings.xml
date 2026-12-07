@@ -257,6 +257,10 @@
     <string name="mcp_manage_reauthorize">تسجيل الدخول مجددًا</string>
     <string name="mcp_manage_replace">استبدال بيانات الاعتماد</string>
     <string name="mcp_manage_replace_hint">اترك الحقل فارغًا للاحتفاظ بالقيمة الحالية.</string>
+    <string name="mcp_manage_replace_single_hint">أدخل بيانات اعتماد جديدة لاستبدال القيمة الحالية.</string>
+    <string name="mcp_manage_clear_token">مسح الرمز المحفوظ</string>
+    <string name="mcp_clear_token_title">مسح رمز الوصول المحفوظ؟</string>
+    <string name="mcp_clear_token_body">يزيل رمز الوصول المحفوظ لهذا الخادم من هذا الهاتف. ستتصل الطلبات القادمة دون رمز.</string>
     <string name="mcp_manage_edit">تعديل التفاصيل</string>
     <string name="mcp_manage_delete_note">الحذف يزيل هذا الخادم وبيانات الاعتماد المحفوظة من Mika، لكنه لا يلغي الوصول الذي منحته في الموقع الرسمي للخدمة.</string>
     <string name="mcp_custom_headers">ترويسات الطلب</string>

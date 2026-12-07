@@ -125,7 +125,7 @@ class WebDownloads(
         if (WebUrlPolicy.checkNavigable(url) != null || !(url.startsWith("http://", true) || url.startsWith("https://", true))) {
             return failed(name, mime, "not_a_web_address")
         }
-        if (addressRefusal(url) != null) return failed(name, mime, BLOCKED_ADDRESS)
+        addressRefusal(url)?.let { return failed(name, mime, "$BLOCKED_ADDRESS ($it)") }
         val entry = reserve(name, mime)
         if (entry.status == FAILED) return entry.file
         scope.launch {
@@ -267,7 +267,7 @@ class WebDownloads(
                 if (resp.isRedirect) {
                     val next = resp.header("Location")?.let { resp.request.url.resolve(it) } ?: return fail(entry, "http_${resp.code}").let { null }
                     if (++hops > MAX_REDIRECTS) return fail(entry, "too_many_redirects").let { null }
-                    if (addressRefusal(next.toString()) != null) return fail(entry, BLOCKED_REDIRECT).let { null }
+                    addressRefusal(next.toString())?.let { return fail(entry, "$BLOCKED_REDIRECT ($it)").let { null } }
                     current = next
                     continue
                 }
@@ -295,10 +295,14 @@ class WebDownloads(
         }
     }
 
-    private fun failureOf(e: IOException, hops: Int, deadline: Long): String = when {
-        generateSequence<Throwable>(e) { it.cause }.any { it is DownloadAddressPolicy.BlockedAddress } -> if (hops == 0) BLOCKED_ADDRESS else BLOCKED_REDIRECT
-        System.nanoTime() >= deadline || e is java.io.InterruptedIOException -> TIMED_OUT
-        else -> networkError(e)
+    /** 被地址规则拦下时带上是哪个地址,例如 blocked_address (example.com resolves to 10.0.0.2, a local or private network address)。 */
+    private fun failureOf(e: IOException, hops: Int, deadline: Long): String {
+        val blocked = generateSequence<Throwable>(e) { it.cause }.filterIsInstance<DownloadAddressPolicy.BlockedAddress>().firstOrNull()
+        return when {
+            blocked != null -> "${if (hops == 0) BLOCKED_ADDRESS else BLOCKED_REDIRECT} (${blocked.message})"
+            System.nanoTime() >= deadline || e is java.io.InterruptedIOException -> TIMED_OUT
+            else -> networkError(e)
+        }
     }
 
     /**

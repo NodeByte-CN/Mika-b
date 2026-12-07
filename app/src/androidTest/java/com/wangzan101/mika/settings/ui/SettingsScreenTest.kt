@@ -59,7 +59,7 @@ class SettingsScreenTest {
             SettingsContent(
                 status = status, androidRelease = "14", mainModel = mainModel, onBack = {}, onProblem = onProblem,
                 onOpenModels = { opened += "models" }, onOpenPhoneOps = { opened += "phone" }, onOpenDuringWork = { opened += "work" },
-                onOpenWechat = { opened += "wechat" }, onOpenProactive = { opened += "proactive" },
+                onOpenMessagingChannels = { opened += "messaging" }, onOpenProactive = { opened += "proactive" },
                 capsuleMode = CapsuleMode.DuringTasks, onOpenCapsule = { opened += "capsule" }, onOpenNotifications = { opened += "notifications" },
                 onOpenLanguage = { opened += "language" }, onOpenAppAccess = { opened += "access" },
                 onOpenMemory = { opened += "memory" }, onOpenAdvanced = { opened += "advanced" },
@@ -91,7 +91,7 @@ class SettingsScreenTest {
         compose.setContent {
             SettingsContent(
                 status = ready, androidRelease = "14", mainModel = "DeepSeek", onBack = {}, onProblem = {}, onOpenModels = {},
-                onOpenCalls = {}, onOpenWechat = {}, onOpenProactive = {}, onOpenAppAccess = {}, onOpenSmsLogin = {},
+                onOpenCalls = {}, onOpenMessagingChannels = {}, onOpenProactive = {}, onOpenAppAccess = {}, onOpenSmsLogin = {},
                 onOpenDuringWork = {}, capsuleMode = CapsuleMode.Always, onOpenCapsule = {}, onOpenNotifications = {},
                 onOpenMemory = {}, onOpenBackup = {}, onOpenRecommendations = {}, onOpenPersonas = {}, onOpenAdvanced = {},
                 versionName = "0.1.0", onOpenAbout = {}, onPersonalStart = {}, autoArchiveDays = 7, onOpenAutoArchive = {},
@@ -360,9 +360,12 @@ class SettingsScreenTest {
     /** 「全部清除」先问一句;确认后清空,条数变成 0、按钮消失;取消则不动。 */
     @Test
     fun clearRoutesAsksThenEmpties() {
-        var routes by mutableStateOf(3)
+        val route = com.wangzan101.mika.core.learn.replay.Route(
+            id = "r", template = "去京东签到", slots = 0, packages = emptyList(), appVersions = emptyMap(), steps = emptyList(), lastUsedMs = 0L,
+        )
+        var routes by mutableStateOf(List(3) { route.copy(id = "r$it") })
         var cleared = 0
-        compose.setContent { RoutesScreen(routes, onClear = { cleared++; routes = 0 }, onBack = {}) }
+        compose.setContent { RoutesScreen(routes, onClear = { cleared++; routes = emptyList() }, onBack = {}) }
         compose.onNodeWithText("已记住的操作路线").assertIsDisplayed()
         compose.onNodeWithText("3 条", substring = true).assertIsDisplayed()
         compose.onNodeWithText("全部清除").performClick()

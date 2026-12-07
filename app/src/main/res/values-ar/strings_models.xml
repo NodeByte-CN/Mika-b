@@ -357,4 +357,9 @@
     <string name="model_fallback_move_down">تحريك لأسفل</string>
     <string name="model_fallback_move_up_desc">نقل الاحتياطي رقم %1$d لأعلى</string>
     <string name="model_fallback_move_down_desc">نقل الاحتياطي رقم %1$d لأسفل</string>
+    <string name="provider_edit_url_title">تعديل عنوان URL الأساسي</string>
+    <string name="provider_url_edit_hint">مثال: http://machine.local:11434/v1</string>
+    <string name="provider_url_invalid">أدخل عنوان http:// أو https:// صالحًا</string>
+    <string name="provider_url_duplicate">يوجد موفر بهذا العنوان بالفعل</string>
+    <string name="provider_url_save_failed">تعذّر حفظ عنوان URL، يرجى المحاولة مرة أخرى</string>
 </resources>

@@ -815,6 +815,7 @@ private fun ttsProtocolLabel(protocol: TtsProtocol): String = vendorProtocolName
         TtsProtocol.AndroidSystem -> R.string.voice_catalog_protocol_tts_android_system
         TtsProtocol.OpenAiSpeech -> R.string.voice_catalog_protocol_tts_openai_speech
         TtsProtocol.GeminiTts -> R.string.voice_catalog_protocol_tts_gemini_tts
+        TtsProtocol.ChatCompletionsAudio -> R.string.voice_catalog_protocol_tts_chat_completions_audio
         else -> R.string.voice_catalog_protocol_tts_openai_speech
     },
 )

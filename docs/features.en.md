@@ -94,7 +94,7 @@ Without opening an app, Mika reads and writes SMS (verification codes included),
 - The gear at the top right opens "Phone settings": call voice, setup checklist, phone call audio, default outgoing SIM, call summaries and recording, and turning AI calls off.
 - Pick the call mode under Settings › Models › Voice › Call mode; in-app voice calls and AI phone calls share it, and phone calls can have their own under Phone settings › Call voice:
   - **Standard** (Recommended): listen → think → speak. The other side's words are transcribed, the chat model works out a reply, and it is spoken back; each reply takes a few seconds. For phone calls, "Listen" needs a provider's recognition model, because the phone's built-in recognition can't hear call audio.
-  - **Realtime (advanced)**: one realtime voice model listens and speaks. Faster and can be interrupted any time; only a few services have one. For example, once an OpenAI API key with Realtime access is added under Models, you can pick `gpt-realtime` directly as the "Realtime model"; the default voice is `marin`. Call audio goes to the service and may incur API usage charges.
+  - **Realtime (advanced)**: one realtime voice model listens and speaks. Faster and can be interrupted any time; only a few services have one. For example, once an OpenAI API key with Realtime access is added under Models, you can pick `gpt-realtime-2.1` directly as the "Realtime model"; the default voice is `marin`. Call audio goes to the service and may incur API usage charges.
 - Before turning on auto-answer, answer or place a test call by hand and confirm under "Phone call audio" that both sides can hear each other.
 
 ## Follow up after an AI call

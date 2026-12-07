@@ -4,7 +4,6 @@ import android.app.KeyguardManager
 import android.content.Context
 import android.graphics.Rect
 import android.os.Build
-import android.os.PowerManager
 import android.os.SystemClock
 import android.os.UserManager
 import android.text.InputType
@@ -34,12 +33,13 @@ class AndroidDeviceAccess(context: Context, helper: () -> IMikaShell?) {
 }
 
 internal class AndroidDeviceAccessPort(context: Context, private val helper: () -> IMikaShell?) : DeviceAccessPort {
-    private val power = context.getSystemService(PowerManager::class.java)
+    /** 锁屏和凭据页都在主屏上:「亮着」看主屏,不看任意显示组。 */
+    private val mainScreen = MainScreen(context)
     private val keyguard = context.getSystemService(KeyguardManager::class.java)
     private val user = context.getSystemService(UserManager::class.java)
 
     override suspend fun state() = withContext(Dispatchers.IO) {
-        DeviceState(power.isInteractive, keyguard.isKeyguardLocked, keyguard.isDeviceLocked,
+        DeviceState(mainScreen.on, keyguard.isKeyguardLocked, keyguard.isDeviceLocked,
             keyguard.isDeviceSecure, helper() != null, user.isUserUnlocked)
     }
 
@@ -55,7 +55,7 @@ internal class AndroidDeviceAccessPort(context: Context, private val helper: () 
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return@withContext false
             val service = ScreenAccessibility.instance.value ?: return@withContext false
             val deadline = SystemClock.elapsedRealtime() + if (afterWake) PANEL_WAIT_MS else 0
-            fun active() = power.isInteractive && keyguard.isKeyguardLocked && keyguard.isDeviceLocked && keyguard.isDeviceSecure
+            fun active() = mainScreen.on && keyguard.isKeyguardLocked && keyguard.isDeviceLocked && keyguard.isDeviceSecure
             val action = AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_UP.id
             do {
                 if (!authorized() || !active()) return@withContext false
@@ -90,7 +90,7 @@ internal class AndroidDeviceAccessPort(context: Context, private val helper: () 
      */
     override suspend fun revealCredentialFallback(): Boolean = withContext(Dispatchers.IO) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return@withContext false
-        if (!power.isInteractive || !keyguard.isKeyguardLocked || !keyguard.isDeviceLocked) return@withContext false
+        if (!mainScreen.on || !keyguard.isKeyguardLocked || !keyguard.isDeviceLocked) return@withContext false
         val service = ScreenAccessibility.instance.value ?: return@withContext false
         for (keyguardRoot in keyguardRoots(service).roots) {
             val root = keyguardRoot.root
@@ -182,7 +182,7 @@ internal class AndroidDeviceAccessPort(context: Context, private val helper: () 
     private data class CredentialScan(val targets: List<CredentialTarget>, val diagnostics: List<String>)
 
     private fun scanCredentialFields(): CredentialScan? {
-        if (!power.isInteractive || !keyguard.isKeyguardLocked || !keyguard.isDeviceLocked) return null
+        if (!mainScreen.on || !keyguard.isKeyguardLocked || !keyguard.isDeviceLocked) return null
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
             return CredentialScan(emptyList(), listOf("api_below_33"))
         }

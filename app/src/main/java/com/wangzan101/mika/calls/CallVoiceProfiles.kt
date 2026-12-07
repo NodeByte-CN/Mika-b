@@ -16,7 +16,16 @@ import kotlinx.serialization.json.Json
 import java.util.UUID
 
 @Serializable
-enum class CallVoiceProtocol { VOLC_DUPLEX, OPENAI_REALTIME }
+enum class CallVoiceProtocol {
+    VOLC_DUPLEX,
+    OPENAI_REALTIME,
+    ;
+
+    /** The in-app call needs a bidirectional realtime dialogue with tool calls; both protocols carry one. */
+    val supportsInAppCall: Boolean get() = when (this) {
+        VOLC_DUPLEX, OPENAI_REALTIME -> true
+    }
+}
 
 @Serializable
 data class CallVoiceProfile(

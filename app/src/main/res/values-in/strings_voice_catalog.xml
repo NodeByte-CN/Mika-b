@@ -20,7 +20,7 @@
     <string name="voice_catalog_access_key">Kunci akses</string>
     <string name="voice_catalog_service_name">Nama layanan</string>
     <string name="voice_catalog_model_id">ID model</string>
-    <string name="voice_catalog_model_id_hint">Misalnya gpt-4o-transcribe atau pengenal khusus</string>
+    <string name="voice_catalog_model_id_hint">Misalnya gpt-transcribe atau pengenal khusus</string>
     <string name="voice_catalog_display_name">Nama tampilan</string>
     <string name="voice_catalog_capabilities">Kemampuan</string>
     <string name="voice_catalog_cap_stt">Ucapan ke teks</string>
@@ -56,6 +56,7 @@
     <string name="voice_catalog_system_tts_name">Sintesis ucapan sistem Android</string>
     <string name="voice_catalog_protocol_tts_openai_speech">Suara OpenAI</string>
     <string name="voice_catalog_protocol_tts_gemini_tts">Gemini TTS</string>
+    <string name="voice_catalog_protocol_tts_chat_completions_audio">Audio Chat Completions</string>
     <string name="voice_catalog_protocol_realtime_volc_duplex">Volc duplex</string>
     <string name="voice_catalog_protocol_realtime_openai_realtime">OpenAI realtime</string>
     <string name="voice_catalog_tts_sample">Halo, ini uji coba suara.</string>

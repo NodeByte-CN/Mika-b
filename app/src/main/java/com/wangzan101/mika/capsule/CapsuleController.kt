@@ -18,6 +18,7 @@ import com.wangzan101.mika.record.RunStore
 import com.wangzan101.mika.cap.web.KeptPage
 import com.wangzan101.mika.core.cap.web.KeptPageClose
 import com.wangzan101.mika.chat.ConversationStore
+import com.wangzan101.mika.chat.CurrentChat
 import kotlinx.coroutines.withContext
 import com.wangzan101.mika.MikaApp
 import com.wangzan101.mika.cap.phone.a11y.OverlayDrag
@@ -270,7 +271,10 @@ class CapsuleController(
                 keeper.page,
                 // 主动能力判为值得提醒、还没看的条数(只要个数)
                 com.wangzan101.mika.proactive.NoticeHintList.unseenCount(context),
-            ) { s, _, kept, notices -> s.copy(kept = kept, notices = notices) }.collect(::render)
+            ) { s, _, kept, notices -> s.copy(kept = kept, notices = notices) }
+                // 用户在 Mika 里开着哪个对话:开着办完那件的对话就算看过结果
+                .combine(ConversationStore.shared(context).current) { s, current -> s.copy(viewing = (current as? CurrentChat.Open)?.id) }
+                .collect(::render)
         }
         // 「长按胶囊直接说话」开关变了:长按马上按新的来(见 [applyDrag])
         scope.launch { flags.capsuleHoldToTalkChanges().collect { applyDrag() } }
@@ -347,6 +351,8 @@ class CapsuleController(
         val cardScale: CapsuleCardScale = CapsuleCardScale.DEFAULT,
         val hideAtEdge: Boolean = false,
         val fullscreen: Boolean = false,
+        /** 用户在 Mika 里此刻开着的对话(见 [CapsuleInputs.viewing])。 */
+        val viewing: String? = null,
     )
 
     /**

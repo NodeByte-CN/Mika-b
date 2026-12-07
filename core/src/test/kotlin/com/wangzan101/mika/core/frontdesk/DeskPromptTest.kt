@@ -14,10 +14,17 @@ class DeskPromptTest {
 
     @Test fun userPromptNamesOnlyTheUserTools() {
         val prompt = DeskPrompt.user(spoken = false)
-        for (name in listOf(DeskTools.DISPATCH, DeskTools.ADD, DeskTools.ANSWER, DeskTools.CANCEL)) {
+        for (name in listOf(DeskTools.DISPATCH, DeskTools.ADD, DeskTools.ANSWER, DeskTools.CANCEL, DeskTools.READ_RESULT, DeskTools.RESULT_OF)) {
             assertTrue("missing $name", prompt.contains(name))
         }
         assertFalse(prompt.contains(DeskTools.ASK_OWNER))
+    }
+
+    /** 提示词写明派出去的工作能做什么,看不到工具不等于做不了(#1131)。 */
+    @Test fun userPromptSaysWhatTheWorkCanDo() {
+        val prompt = DeskPrompt.user(spoken = false)
+        for (can in listOf("shell", "curl", "Python", "download files", "tests code")) assertTrue("missing $can", prompt.contains(can))
+        assertTrue(prompt.contains("never means it cannot be done"))
     }
 
     @Test fun phonePromptCarriesTheBriefAndPolicyVerbatim() {

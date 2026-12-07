@@ -31,6 +31,7 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -116,6 +117,9 @@ class McpServerStore(
     private val json = Json { prettyPrint = true; ignoreUnknownKeys = true; encodeDefaults = true }
     private val _servers = MutableStateFlow(loadServers())
     val servers: StateFlow<List<McpServerConfig>> = _servers.asStateFlow()
+    private val _savedTokenIds = MutableStateFlow(tokenIdsFrom(loadSecrets()))
+    /** 当前在本机加密存储里保存了自定义访问令牌的 server id 集合（不含 OAuth 与预设字段秘密）。 */
+    val savedTokenIds: StateFlow<Set<String>> = _savedTokenIds.asStateFlow()
     private val oauth = McpOAuth(http)
     private val tokenJson = Json { ignoreUnknownKeys = true; encodeDefaults = true }
     private val fieldSecrets = McpFieldSecrets(::loadSecrets, ::saveSecrets)
@@ -138,16 +142,27 @@ class McpServerStore(
 
     @Synchronized fun update(config: McpServerConfig): Result<McpServerConfig> {
         validate(config)?.let { return Result.failure(IllegalArgumentException(it)) }
+        val previous = _servers.value.firstOrNull { it.id == config.id }
         val next = _servers.value.map { if (it.id == config.id) config else it }
         saveConfigs(next)
         _servers.value = next
+        if (previous != null && connectionChanged(previous, config)) {
+            _health.update { it - config.id }
+        }
         return Result.success(config)
     }
+
+    private fun connectionChanged(old: McpServerConfig, new: McpServerConfig): Boolean =
+        old.url != new.url || old.transport != new.transport || old.command != new.command ||
+            old.auth != new.auth || old.headers != new.headers ||
+            old.allowLocalHttp != new.allowLocalHttp || old.allowedTools != new.allowedTools ||
+            old.fieldValues != new.fieldValues
 
     @Synchronized fun remove(id: String) {
         val next = _servers.value.filterNot { it.id == id }
         saveConfigs(next)
         _servers.value = next
+        _health.update { it - id }
         val secrets = loadSecrets().toMutableMap()
         val hadToken = secrets.remove(id) != null
         val hadOAuth = secrets.remove("oauth:$id") != null
@@ -161,13 +176,26 @@ class McpServerStore(
         _servers.value = next
     }
 
-    @Synchronized fun token(id: String): String? = loadSecrets()[id]
+    @Synchronized fun token(id: String): String? = loadSecrets()[id]?.takeIf { it.isNotBlank() }
+
+    @Synchronized fun hasToken(id: String): Boolean = id in _savedTokenIds.value
 
     @Synchronized fun setToken(id: String, token: String?) {
         val secrets = loadSecrets().toMutableMap()
-        if (token.isNullOrBlank()) secrets.remove(id) else secrets[id] = token.trim()
-        saveSecrets(secrets)
+        val normalized = token?.trim()?.takeIf { it.isNotEmpty() }
+        val changed = if (normalized == null) {
+            secrets.remove(id) != null
+        } else {
+            secrets.put(id, normalized) != normalized
+        }
+        if (changed) {
+            saveSecrets(secrets)
+            _health.update { it - id }
+        }
     }
+
+    /** 清空指定外部 MCP server 已保存的访问令牌，并清除过期的连接健康缓存。 */
+    @Synchronized fun clearToken(id: String) = setToken(id, null)
 
     @Synchronized fun secret(configId: String, fieldId: String): String? = fieldSecrets.get(configId, fieldId)
 
@@ -514,15 +542,16 @@ class McpServerStore(
         validate(config)?.let { return Result.failure(IllegalArgumentException(it)) }
         val serverUrl = config.url.toHttpUrlOrNull() ?: return Result.failure(IllegalArgumentException("invalid URL"))
         return try {
-            Result.success(LoopbackCallback.open().use { callback ->
+            val callback = withContext(Dispatchers.IO) { LoopbackCallback.open() }
+            Result.success(callback.use { cb ->
                 val server = oauth.discover(serverUrl)
-                val redirect = callback.redirectUri(LoopbackCallback.HOST)
+                val redirect = cb.redirectUri(LoopbackCallback.HOST)
                 val registration = oauth.register(server, redirect)
                 val attempt = oauth.newAttempt(redirect)
                 openBrowser(oauth.authorizeUrl(server, registration, attempt, server.resource))
                 var tokens: McpOAuthTokens? = null
                 var failure: Exception? = null
-                callback.await(
+                cb.await(
                     timeoutMs = 5 * 60_000L,
                     accept = { it["state"] == attempt.state },
                 ) { params ->
@@ -581,7 +610,13 @@ class McpServerStore(
     private fun saveSecrets(secrets: Map<String, String>) {
         val text = JsonObject(secrets.mapValues { JsonPrimitive(it.value) }).toString()
         atomicWriteBytes(secretsFile) { cipher.encrypt(text.toByteArray(Charsets.UTF_8)) }
+        _savedTokenIds.value = tokenIdsFrom(secrets)
     }
+
+    private fun tokenIdsFrom(secrets: Map<String, String>): Set<String> =
+        secrets.entries
+            .filter { (k, v) -> !k.startsWith("oauth:") && !k.startsWith("field:") && v.isNotBlank() }
+            .mapTo(mutableSetOf()) { it.key }
 
     private fun atomicWrite(target: File, text: () -> String) {
         atomicWriteBytes(target) { text().toByteArray(Charsets.UTF_8) }

@@ -9,9 +9,13 @@ import com.wangzan101.mika.core.run.ChannelInput
 import com.wangzan101.mika.core.run.ChannelInputSink
 import com.wangzan101.mika.core.run.ChannelPeer
 import com.wangzan101.mika.core.run.Delivery
+import com.wangzan101.mika.core.run.RunDeliveryIds
+import com.wangzan101.mika.core.run.SendOutcome
 import com.wangzan101.mika.settings.KeyCipher
 import kotlinx.coroutines.test.runTest
 import okhttp3.OkHttpClient
+import okhttp3.mockwebserver.MockResponse
+import okhttp3.mockwebserver.MockWebServer
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -167,5 +171,35 @@ class DiscordStoreAndChannelTest {
         h.channel.acknowledge("m1")
         h.channel.replayPending()
         assertEquals(2, h.received.size)
+    }
+
+    @Test fun resultGoesOutAsNewMessageAndDeletesItsRunsPlaceholder() = runTest {
+        val server = MockWebServer()
+        server.start()
+        try {
+            val store = DiscordStore(tmp.newFolder(), passthroughCipher).apply { saveAccount(sampleAccount()) }
+            val channel = DiscordChannel(
+                DiscordApi(OkHttpClient(), baseUrl = server.url("/api/v10").toString().trimEnd('/')),
+                store, images(false), { 1024L }, { "images failed" },
+            )
+            server.enqueue(MockResponse().setBody("""{"id":"m1","channel_id":"dm1"}"""))
+            server.enqueue(MockResponse().setBody("""{"id":"m2","channel_id":"dm1"}"""))
+            channel.send(peer, Delivery.Notice(RunDeliveryIds.accepted("run-1"), peer.threadId, "Mika is thinking…"))
+            channel.send(peer, Delivery.Notice(RunDeliveryIds.accepted("run-2"), peer.threadId, "Mika is thinking…"))
+            server.takeRequest(); server.takeRequest()
+
+            server.enqueue(MockResponse().setBody("""{"id":"m3","channel_id":"dm1"}"""))
+            server.enqueue(MockResponse().setResponseCode(204))
+            assertEquals(SendOutcome.Delivered, channel.send(peer, Delivery.Result(RunDeliveryIds.result("run-1"), peer.threadId, "All done")))
+
+            val result = server.takeRequest()
+            assertEquals("POST", result.method)
+            assertTrue(result.body.readUtf8().contains("All done"))
+            val delete = server.takeRequest()
+            assertEquals("DELETE", delete.method)
+            assertEquals("/api/v10/channels/dm1/messages/m1", delete.path)
+        } finally {
+            server.shutdown()
+        }
     }
 }

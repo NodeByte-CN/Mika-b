@@ -37,6 +37,8 @@ dependencies {
     implementation(libs.commons.compress)
     // 导入别家技能时解析 SKILL.md 头部的 YAML(块文本、嵌套 metadata、多行列表)
     implementation(libs.snakeyaml.engine)
+    // web_fetch 直接取页面时把 HTML 转成可读文字(标题、正文、链接)
+    implementation(libs.jsoup)
     testImplementation(libs.junit)
     testImplementation(libs.okhttp.mockwebserver)
     testImplementation(libs.kotlinx.coroutines.test)

@@ -20,7 +20,7 @@
     <string name="voice_catalog_access_key">کلید دسترسی</string>
     <string name="voice_catalog_service_name">نام سرویس</string>
     <string name="voice_catalog_model_id">شناسه مدل</string>
-    <string name="voice_catalog_model_id_hint">مثلاً gpt-4o-transcribe یا یک شناسه سفارشی</string>
+    <string name="voice_catalog_model_id_hint">مثلاً gpt-transcribe یا یک شناسه سفارشی</string>
     <string name="voice_catalog_display_name">نام نمایشی</string>
     <string name="voice_catalog_capabilities">قابلیت‌ها</string>
     <string name="voice_catalog_cap_stt">گفتار به متن</string>
@@ -56,6 +56,7 @@
     <string name="voice_catalog_system_tts_name">تولید گفتار سیستم Android</string>
     <string name="voice_catalog_protocol_tts_openai_speech">گفتار OpenAI</string>
     <string name="voice_catalog_protocol_tts_gemini_tts">Gemini TTS</string>
+    <string name="voice_catalog_protocol_tts_chat_completions_audio">صدای Chat Completions</string>
     <string name="voice_catalog_protocol_realtime_volc_duplex">Volc دوطرفه</string>
     <string name="voice_catalog_protocol_realtime_openai_realtime">OpenAI بلادرنگ</string>
     <string name="voice_catalog_tts_sample">سلام، این یک آزمایش صوتی است.</string>

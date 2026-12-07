@@ -120,11 +120,16 @@ class VolcRealtimeAgentToolsTest {
         }
     }
 
-    @Test fun agentToolsFailFastOnTheOpenAiProtocol() {
-        val error = runCatching {
-            VolcRealtimeConfig(agentTools = true, protocol = CallVoiceProtocol.OPENAI_REALTIME)
-        }.exceptionOrNull()
-        assertTrue(error is IllegalArgumentException)
+    @Test fun agentToolsRideOnTheOpenAiProtocol() {
+        val config = VolcRealtimeConfig(agentTools = true, protocol = CallVoiceProtocol.OPENAI_REALTIME)
+        val session = Json.parseToJsonElement(OpenAiCallProtocol.configure(config))
+            .jsonObject.getValue("session").jsonObject
+        val names = session.getValue("tools").jsonArray
+            .map { it.jsonObject.getValue("name").jsonPrimitive.content }
+        assertEquals(DeskTools.specs(DeskToolSet.User).map { it.getValue("name").jsonPrimitive.content }, names)
+        // 前台说明要跟着进场,否则模型不知道自己该派单
+        val instructions = session.getValue("instructions").jsonPrimitive.content
+        assertTrue(instructions.contains(DeskPrompt.user(spoken = true, persona = config.deskPersona)))
     }
 
     @Test fun dispatchCallsArriveWithFullLengthWordsAndGetResults() = runBlocking {

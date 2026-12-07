@@ -104,9 +104,10 @@ class SlackApi(
         channelId: String,
         text: String,
         threadTs: String? = null,
-    ) = withContext(Dispatchers.IO) {
+    ): String? = withContext(Dispatchers.IO) {
         val token = sanitizeToken(rawBotToken)
         val chunks = splitSlackText(text)
+        var firstTs: String? = null
         chunks.forEachIndexed { idx, chunk ->
             val payload = buildJsonObject {
                 put("channel", channelId)
@@ -115,8 +116,24 @@ class SlackApi(
                     put("thread_ts", threadTs)
                 }
             }.toString()
-            postJson("$baseUrl/chat.postMessage", token, payload)
+            val raw = postJson("$baseUrl/chat.postMessage", token, payload)
+            if (idx == 0) {
+                firstTs = runCatching {
+                    (json.parseToJsonElement(raw) as? JsonObject)?.get("ts")?.jsonPrimitive?.contentOrNull
+                        ?.takeIf { it.isNotBlank() }
+                }.getOrNull()
+            }
         }
+        firstTs
+    }
+
+    suspend fun deleteMessage(rawBotToken: String, channelId: String, ts: String): Unit = withContext(Dispatchers.IO) {
+        val token = sanitizeToken(rawBotToken)
+        val payload = buildJsonObject {
+            put("channel", channelId)
+            put("ts", ts)
+        }.toString()
+        postJson("$baseUrl/chat.delete", token, payload)
     }
 
     suspend fun uploadImage(

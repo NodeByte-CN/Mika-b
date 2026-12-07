@@ -99,6 +99,11 @@ object DiagnosticsCollector {
                 lastRestore = phone.recoverySettings.lastRestore.value?.name,
                 helperRestores = phone.hub.restores.value,
                 lastA11yLoss = phone.recoverySettings.lastA11yLoss.value,
+                autoFailures = phone.recovery.permissions.autoFailed.value,
+                lastRepair = phone.recovery.accessibilityRepair.last.value,
+                autoOnBlocked = phone.shellManager.wirelessAutoOn.let { a ->
+                    a.blocked.value?.let { b -> b.name + a.refusal?.let { " ($it)" }.orEmpty() }
+                },
             ),
             models = models(app),
             runs = runs(app),

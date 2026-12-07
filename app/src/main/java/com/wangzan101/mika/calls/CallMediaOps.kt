@@ -2,6 +2,7 @@ package com.wangzan101.mika.calls
 
 import android.media.AudioManager
 import android.os.Binder
+import android.os.Bundle
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import android.util.Log
@@ -82,7 +83,8 @@ internal suspend fun CallRuntime.runAudio(w: Work, helper: IMikaShell, session: 
             val result = helper.openCallAudio(w.config.audioMode.wire, w.audioOwner)
             if (result?.getBoolean("ready") != true) {
                 if (result?.getString("errorCode") == "cellular_audio_not_ready") return@withContext null
-                throw CallProblem(result?.getString("reason")?.take(160)?.takeIf { it.isNotBlank() } ?: "此设备未建立双向电话音频")
+                // 原因里带着每条后端失败时的收发设备与采样率,留够长度别把路由截掉
+                throw CallProblem(result?.getString("reason")?.take(OPEN_FAILURE_MAX_CHARS)?.takeIf { it.isNotBlank() } ?: "此设备未建立双向电话音频")
             }
             val down = result.fd("downlink")
             val up = result.fd("uplink")
@@ -152,7 +154,7 @@ internal suspend fun CallRuntime.runAudio(w: Work, helper: IMikaShell, session: 
                             runCatching { helper.callAudioStats(w.audioOwner) }.getOrNull()
                         }
                         if (stats?.getBoolean("active") != true) {
-                            throw CallMediaFailure(shellAudioStopDiagnostic(stats?.getString("reason"))
+                            throw CallMediaFailure(shellAudioStopMessage(stats, "设备已停止双向音频，电话由系统处理")
                                 ?: "设备已停止双向音频，电话由系统处理")
                         }
                         val bytes = stats.getLong("downBytes")
@@ -333,7 +335,17 @@ internal suspend fun CallRuntime.awaitMute(ready: () -> Boolean): Boolean = with
 internal suspend fun CallRuntime.shellAudioFailure(w: Work): String? = withContext(Dispatchers.IO) {
     val helper = w.audioHelper ?: return@withContext null
     val stats = runCatching { helper.callAudioStats(w.audioOwner) }.getOrNull() ?: return@withContext null
-    if (stats.getBoolean("active")) null else shellAudioStopDiagnostic(stats.getString("reason"))
+    if (stats.getBoolean("active")) null else shellAudioStopMessage(stats, null)
+}
+
+private const val OPEN_FAILURE_MAX_CHARS = 600
+
+/** 停止原因按白名单翻译,再附上助手最后看到的收发设备类型和采集格式(只取数值字段),看得出走了哪条路由。 */
+internal fun shellAudioStopMessage(stats: Bundle?, fallback: String?): String? {
+    val text = shellAudioStopDiagnostic(stats?.getString("reason")) ?: fallback ?: return null
+    if (stats == null) return text
+    return "$text " + shellAudioRoute(stats.getInt("mode", -1), stats.getInt("rxDevice", -1), stats.getInt("txDevice", -1),
+        stats.getInt("deviceRate", -1), stats.getInt("deviceChannels", -1))
 }
 
 internal suspend fun CallRuntime.restoreAudio(w: Work): Boolean {

@@ -334,7 +334,7 @@ class VoiceCallSession(
     }
 
     private suspend fun runActive(realtime: CallRealtimeSession) {
-        val queue = CallPlaybackQueue()
+        val queue = CallPlaybackQueue(realtime.playbackBufferBytes)
         try {
             coroutineScope {
                 launch { writeLoop(queue) }
@@ -378,7 +378,27 @@ class VoiceCallSession(
         }
     }
 
-    private suspend fun readEvents(realtime: CallRealtimeSession, queue: CallPlaybackQueue) {
+    private suspend fun readEvents(realtime: CallRealtimeSession, queue: CallPlaybackQueue): Unit = coroutineScope {
+        // OpenAI 的当轮转写和回复并行生成,function_call 可能先到:先扣住,等转写登记(最多 HELD_CALL_MS)再过闸
+        val held = mutableListOf<VolcRealtimeEvent.FunctionCall>()
+        var awaitingTranscript = false
+        var holdTimer: Job? = null
+        fun releaseHeld() = synchronized(held) {
+            awaitingTranscript = false
+            holdTimer?.cancel()
+            holdTimer = null
+            val calls = held.toList()
+            held.clear()
+            calls.forEach { handleFunctionCall(realtime, it) }
+        }
+        fun onFunctionCall(event: VolcRealtimeEvent.FunctionCall) = synchronized(held) {
+            if (!awaitingTranscript) return@synchronized handleFunctionCall(realtime, event)
+            held += event
+            if (holdTimer == null) holdTimer = launch {
+                delay(HELD_CALL_MS)
+                releaseHeld()
+            }
+        }
         val assistantText = StringBuilder()
         fun flushAssistantText(final: Boolean) {
             if (assistantText.isEmpty()) return
@@ -399,7 +419,11 @@ class VoiceCallSession(
                 VolcRealtimeEvent.UserSpeaking, VolcRealtimeEvent.AssistantInterrupted -> {
                     if (event == VolcRealtimeEvent.UserSpeaking) markActivity(fromMika = false)
                     // 用户又开口:上一句话授权的调用到此为止
-                    if (event == VolcRealtimeEvent.UserSpeaking) requestGate.onUserTurnStart()
+                    if (event == VolcRealtimeEvent.UserSpeaking) {
+                        releaseHeld()
+                        requestGate.onUserTurnStart()
+                        synchronized(held) { awaitingTranscript = true }
+                    }
                     queue.invalidate()
                     audio.interruptPlayback()
                     _speakerLevel.value = 0f
@@ -414,6 +438,7 @@ class VoiceCallSession(
                     if (event.isFinal && event.isCompleteFinal && event.isCurrentTurn && !event.hasUnresolvedPriorTurn) {
                         requestGate.onUserTranscript(event.text)
                     }
+                    if (event.isFinal && event.isCurrentTurn) releaseHeld()
                 }
                 is VolcRealtimeEvent.AssistantTranscript -> {
                     markActivity(fromMika = true)
@@ -424,8 +449,11 @@ class VoiceCallSession(
                     }
                 }
                 VolcRealtimeEvent.AssistantTextEnded -> flushAssistantText(final = true)
-                VolcRealtimeEvent.UserTranscriptionEmpty, VolcRealtimeEvent.UserTranscriptionFailed -> listen()
-                is VolcRealtimeEvent.FunctionCall -> handleFunctionCall(realtime, event)
+                VolcRealtimeEvent.UserTranscriptionEmpty, VolcRealtimeEvent.UserTranscriptionFailed -> {
+                    releaseHeld()
+                    listen()
+                }
+                is VolcRealtimeEvent.FunctionCall -> onFunctionCall(event)
                 is VolcRealtimeEvent.Failed -> throw event.error
                 VolcRealtimeEvent.Closed -> throw VolcRealtimeException(VolcRealtimeException.Kind.NETWORK)
                 else -> Unit
@@ -556,6 +584,8 @@ class VoiceCallSession(
         /** 播放停了多久算这轮说完。 */
         const val SPEAKING_IDLE_MS = 700L
         const val TURN_POLL_MS = 100L
+        /** 当轮转写还没到时,工具调用最多扣这么久再过闸。 */
+        const val HELD_CALL_MS = 3_000L
         private const val MAX_ASSISTANT_TURN_CHARS = 1_024
         private const val LEVEL_FULL_SCALE = 8_000.0
     }

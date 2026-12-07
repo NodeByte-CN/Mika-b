@@ -44,7 +44,7 @@ internal class CallPcmBridge(
         recorder: CallRecorder? = null,
     ): Unit = coroutineScope {
         var stage = CallVoiceStage.Listening
-        val playbackQueue = CallPlaybackQueue()
+        val playbackQueue = CallPlaybackQueue(session.playbackBufferBytes)
         val writerLock = Mutex()
         val assistantText = StringBuilder()
         val farewell = CallFarewellPlayback()

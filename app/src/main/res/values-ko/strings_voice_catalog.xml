@@ -20,7 +20,7 @@
     <string name="voice_catalog_access_key">액세스 키</string>
     <string name="voice_catalog_service_name">서비스 이름</string>
     <string name="voice_catalog_model_id">모델 ID</string>
-    <string name="voice_catalog_model_id_hint">예: gpt-4o-transcribe 또는 사용자 지정 식별자</string>
+    <string name="voice_catalog_model_id_hint">예: gpt-transcribe 또는 사용자 지정 식별자</string>
     <string name="voice_catalog_display_name">표시 이름</string>
     <string name="voice_catalog_capabilities">기능</string>
     <string name="voice_catalog_cap_stt">음성 인식</string>
@@ -56,6 +56,7 @@
     <string name="voice_catalog_system_tts_name">Android 시스템 음성 합성</string>
     <string name="voice_catalog_protocol_tts_openai_speech">OpenAI 음성</string>
     <string name="voice_catalog_protocol_tts_gemini_tts">Gemini TTS</string>
+    <string name="voice_catalog_protocol_tts_chat_completions_audio">Chat Completions 음성</string>
     <string name="voice_catalog_protocol_realtime_volc_duplex">Volc 듀플렉스</string>
     <string name="voice_catalog_protocol_realtime_openai_realtime">OpenAI 실시간</string>
     <string name="voice_catalog_tts_sample">안녕하세요, 음성 테스트입니다.</string>

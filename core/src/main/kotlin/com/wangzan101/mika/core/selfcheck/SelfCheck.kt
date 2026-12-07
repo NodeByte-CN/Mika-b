@@ -1,5 +1,7 @@
 package com.wangzan101.mika.core.selfcheck
 
+import com.wangzan101.mika.core.run.record.Redactor
+
 /**
  * 兼容性自检的一项。列的顺序就是跑的顺序;[needs] 里有一项没过(失败或被跳过)这一项就跳过,并写明是缺了哪一项。
  * [key] 是报告里的英文名,[timeoutMs] 是这一项最多跑多久(整次自检另有总时限,见 [SelfCheckRunner.TOTAL_BUDGET_MS])。
@@ -131,6 +133,25 @@ data class CheckOutcome(val status: CheckStatus, val detail: String, val advice:
         fun partial(detail: String, advice: Advice) = CheckOutcome(CheckStatus.Partial, detail, advice)
         fun fail(detail: String, advice: Advice) = CheckOutcome(CheckStatus.Fail, detail, advice)
         fun skipped(detail: String, advice: Advice? = null) = CheckOutcome(CheckStatus.Skipped, detail, advice)
+    }
+}
+
+/**
+ * 命令失败时附带的输出:光有退出码看不出原因。只用于自检自己跑的固定命令的输出;
+ * 异常的 message 仍不进报告(可能带个人数据),只记类名。
+ * 先按运行记录的规则打码(API Key、Bearer 等),空白压成一行,只留末尾至多 [MAX_TAIL] 个字符(报错一般在最后)。
+ */
+object SelfCheckDiagnostics {
+    const val MAX_TAIL = 200
+    private val SPACES = Regex("\\s+")
+
+    fun tail(text: String?, max: Int = MAX_TAIL): String? {
+        val line = text?.let(Redactor::text)?.replace(SPACES, " ")?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+        if (line.length <= max) return line
+        var start = line.length - max
+        // 起点落在一对代理中间时往后让一格,不留半个字符
+        if (line[start].isLowSurrogate() && line[start - 1].isHighSurrogate()) start++
+        return "…" + line.substring(start)
     }
 }
 

@@ -98,6 +98,12 @@ class ModelHealthRegistry(private val now: () -> Long = System::currentTimeMilli
         )
     }
 
+    /** 服务商改了地址后清掉它的冷却和延迟记忆，留着别家的。 */
+    @Synchronized
+    fun clearProvider(providerId: String) {
+        states.keys.removeAll { it.providerId == providerId }
+    }
+
     @Synchronized
     fun reset() {
         states.clear()

@@ -331,4 +331,9 @@
     <string name="model_fallback_move_down">Chuyển xuống</string>
     <string name="model_fallback_move_up_desc">Chuyển dự phòng #%1$d lên</string>
     <string name="model_fallback_move_down_desc">Chuyển dự phòng #%1$d xuống</string>
+    <string name="provider_edit_url_title">Chỉnh sửa URL cơ sở</string>
+    <string name="provider_url_edit_hint">vd. http://machine.local:11434/v1</string>
+    <string name="provider_url_invalid">Nhập URL http:// hoặc https:// hợp lệ</string>
+    <string name="provider_url_duplicate">Đã có nhà cung cấp sử dụng địa chỉ này</string>
+    <string name="provider_url_save_failed">Không thể lưu URL; hãy thử lại</string>
 </resources>

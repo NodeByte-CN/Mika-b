@@ -20,7 +20,7 @@
     <string name="voice_catalog_access_key">Chave de acesso</string>
     <string name="voice_catalog_service_name">Nome do serviço</string>
     <string name="voice_catalog_model_id">ID do modelo</string>
-    <string name="voice_catalog_model_id_hint">Por exemplo, gpt-4o-transcribe ou um identificador personalizado</string>
+    <string name="voice_catalog_model_id_hint">Por exemplo, gpt-transcribe ou um identificador personalizado</string>
     <string name="voice_catalog_display_name">Nome de exibição</string>
     <string name="voice_catalog_capabilities">Capacidades</string>
     <string name="voice_catalog_cap_stt">Fala para texto</string>
@@ -56,6 +56,7 @@
     <string name="voice_catalog_system_tts_name">Síntese de fala do sistema Android</string>
     <string name="voice_catalog_protocol_tts_openai_speech">Fala OpenAI</string>
     <string name="voice_catalog_protocol_tts_gemini_tts">TTS Gemini</string>
+    <string name="voice_catalog_protocol_tts_chat_completions_audio">Áudio do Chat Completions</string>
     <string name="voice_catalog_protocol_realtime_volc_duplex">Volc duplex</string>
     <string name="voice_catalog_protocol_realtime_openai_realtime">OpenAI em tempo real</string>
     <string name="voice_catalog_tts_sample">Olá, este é um teste de voz.</string>

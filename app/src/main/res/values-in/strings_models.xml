@@ -330,4 +330,9 @@
     <string name="model_fallback_move_down">Turunkan</string>
     <string name="model_fallback_move_up_desc">Naikkan cadangan #%1$d</string>
     <string name="model_fallback_move_down_desc">Turunkan cadangan #%1$d</string>
+    <string name="provider_edit_url_title">Edit URL dasar</string>
+    <string name="provider_url_edit_hint">mis. http://machine.local:11434/v1</string>
+    <string name="provider_url_invalid">Masukkan URL http:// atau https:// yang valid</string>
+    <string name="provider_url_duplicate">Penyedia dengan alamat ini sudah ada</string>
+    <string name="provider_url_save_failed">Tidak dapat menyimpan URL; coba lagi</string>
 </resources>

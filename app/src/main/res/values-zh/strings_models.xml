@@ -333,4 +333,9 @@
     <string name="model_fallback_move_down">下移</string>
     <string name="model_fallback_move_up_desc">上移备用 #%1$d</string>
     <string name="model_fallback_move_down_desc">下移备用 #%1$d</string>
+    <string name="provider_edit_url_title">修改接口地址</string>
+    <string name="provider_url_edit_hint">例如：http://machine.local:11434/v1</string>
+    <string name="provider_url_invalid">请填写有效的 http:// 或 https:// 地址</string>
+    <string name="provider_url_duplicate">已存在使用这个地址的服务商</string>
+    <string name="provider_url_save_failed">接口地址没存下来，请重试</string>
 </resources>

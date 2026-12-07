@@ -10,6 +10,7 @@ import com.wangzan101.mika.core.device.shell.HelperRestart
 import com.wangzan101.mika.core.device.shell.HelperRestoreReport
 import com.wangzan101.mika.core.device.shell.RecoveryCapability
 import com.wangzan101.mika.core.device.shell.RecoveryConsent
+import com.wangzan101.mika.core.device.shell.RepairOutcome
 import com.wangzan101.mika.core.device.shell.SetupInputs
 import com.wangzan101.mika.core.device.shell.SetupStep
 import com.wangzan101.mika.settings.AccessibilityState
@@ -82,6 +83,12 @@ data class DiagnosticsSnapshot(
         val helperRestores: HelperRestoreReport? = null,
         /** 上一次 Mika 启动时发现无障碍服务被拿掉或没绑定;没有为 null。 */
         val lastA11yLoss: A11yLossRecord? = null,
+        /** 自动打开没成功的几项和系统给的原因。 */
+        val autoFailures: Map<RecoveryCapability, String> = emptyMap(),
+        /** 上一次自动重启无障碍服务的结果;没试过为 null。 */
+        val lastRepair: RepairOutcome? = null,
+        /** 替用户打开无线调试停下的原因和系统给的说明;没停下为 null。 */
+        val autoOnBlocked: String? = null,
     )
 
     data class Models(
@@ -147,7 +154,9 @@ object Diagnostics {
 
         section("Recovery")
         val r = s.recovery
-        for (c in RecoveryCapability.entries) line(capability(c), consent(r.consent, c))
+        for (c in RecoveryCapability.entries) {
+            line(capability(c), consent(r.consent, c) + r.autoFailures[c]?.let { " — failed: ${it.take(MAX_ERROR)}" }.orEmpty())
+        }
         line("write secure settings", if (r.writeSecureSettings) "granted" else "not granted")
         line("battery optimization", when (r.ignoringBatteryOptimizations) { true -> "unrestricted"; false -> "restricted"; null -> "unreadable" })
         line("last reboot restore", r.lastRestore ?: "none")
@@ -155,6 +164,11 @@ object Diagnostics {
             (if (h.lastRestoredAtMs > 0) "${ago(s.generatedAtMs - h.lastRestoredAtMs)}, ${h.recent} recently" else "never") +
                 (if (h.gaveUpAtMs > 0) ", backed off ${ago(s.generatedAtMs - h.gaveUpAtMs)}" else "")
         } ?: "never")
+        r.lastRepair?.let { o ->
+            line("accessibility auto restart", (if (o.restarted) "ok" else "failed") + " ${ago(s.generatedAtMs - o.atMillis)}, ${o.attempts} attempts" +
+                o.error?.let { " — ${it.take(MAX_ERROR)}" }.orEmpty())
+        }
+        r.autoOnBlocked?.let { line("auto wireless debugging stopped", it.take(MAX_ERROR)) }
         line("accessibility on start", r.lastA11yLoss?.let { "${it.loss.name.lowercase()} ${ago(s.generatedAtMs - it.atMs)}" } ?: "ok")
 
         section("Models")

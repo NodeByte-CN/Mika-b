@@ -342,4 +342,9 @@
     <string name="model_fallback_move_down">Bajar</string>
     <string name="model_fallback_move_up_desc">Subir la reserva n.º %1$d</string>
     <string name="model_fallback_move_down_desc">Bajar la reserva n.º %1$d</string>
+    <string name="provider_edit_url_title">Editar URL base</string>
+    <string name="provider_url_edit_hint">p. ej. http://machine.local:11434/v1</string>
+    <string name="provider_url_invalid">Introduce una URL http:// o https:// válida</string>
+    <string name="provider_url_duplicate">Ya existe un proveedor con esta dirección</string>
+    <string name="provider_url_save_failed">No se pudo guardar la URL; inténtalo de nuevo</string>
 </resources>

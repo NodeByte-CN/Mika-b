@@ -152,8 +152,24 @@ class SlackApiTest {
             assertEquals("U_BOT", id.userId)
             assertEquals("T1", id.teamId)
 
-            api.postMessage("xoxb-1234567890-1234567890-abcdefghij", "D1", "hello", threadTs = "111.222")
+            val ts = api.postMessage("xoxb-1234567890-1234567890-abcdefghij", "D1", "hello", threadTs = "111.222")
+            assertEquals("123.456", ts)
             assertEquals(3, server.requestCount)
+        } finally {
+            server.shutdown()
+        }
+    }
+
+    @Test fun deleteMessageCallsChatDelete() = runTest {
+        val server = MockWebServer()
+        server.start()
+        try {
+            server.enqueue(MockResponse().setBody("""{"ok":true}"""))
+            val api = SlackApi(OkHttpClient(), baseUrl = server.url("/api").toString().trimEnd('/'))
+            api.deleteMessage("xoxb-1234567890-1234567890-abcdefghij", "D1", "123.456")
+            val req = server.takeRequest()
+            assertEquals("/api/chat.delete", req.path)
+            assertTrue(req.body.readUtf8().contains("\"ts\":\"123.456\""))
         } finally {
             server.shutdown()
         }

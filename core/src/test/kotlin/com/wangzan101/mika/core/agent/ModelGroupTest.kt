@@ -427,6 +427,29 @@ class ModelCallerGroupTest {
         assertEquals(reply("b1"), answer)
         assertTrue(sent.single().flatMap { it.parts }.none { it is Part.Thinking })
     }
+
+    @Test
+    fun healthClearProviderOnlyDropsThatProvider() {
+        val now = 1_000L
+        val health = ModelHealthRegistry { now }
+        val p1m1 = MemberKey("p1", "m1")
+        val p1m2 = MemberKey("p1", "m2")
+        val p2m1 = MemberKey("p2", "m1")
+
+        health.noteFailure(p1m1, ModelError.Network())
+        health.noteFailure(p1m2, ModelError.Network())
+        health.noteFailure(p2m1, ModelError.Network())
+        assertFalse(health.available(p1m1))
+        assertFalse(health.available(p1m2))
+        assertFalse(health.available(p2m1))
+
+        health.clearProvider("p1")
+        assertTrue(health.available(p1m1))
+        assertTrue(health.available(p1m2))
+        assertEquals(MemberHealth(), health.snapshot(p1m1))
+        assertEquals(MemberHealth(), health.snapshot(p1m2))
+        assertFalse(health.available(p2m1))
+    }
 }
 
 class FailoverPolicyTest {

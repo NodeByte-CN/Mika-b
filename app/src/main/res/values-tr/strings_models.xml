@@ -334,4 +334,9 @@
     <string name="model_fallback_move_down">Aşağı taşı</string>
     <string name="model_fallback_move_up_desc">%1$d. yedeği yukarı taşı</string>
     <string name="model_fallback_move_down_desc">%1$d. yedeği aşağı taşı</string>
+    <string name="provider_edit_url_title">Temel URL\'yi düzenle</string>
+    <string name="provider_url_edit_hint">ör. http://machine.local:11434/v1</string>
+    <string name="provider_url_invalid">Geçerli bir http:// veya https:// URL\'si girin</string>
+    <string name="provider_url_duplicate">Bu adrese sahip bir sağlayıcı zaten var</string>
+    <string name="provider_url_save_failed">URL kaydedilemedi; tekrar deneyin</string>
 </resources>

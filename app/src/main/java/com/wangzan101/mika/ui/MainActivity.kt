@@ -346,6 +346,8 @@ class MainActivity : ComponentActivity() {
         }
         // 电脑连接开着、服务却不在(被系统停过、从后台没能起来):界面在前台时补起来
         (application as MikaApp).mcp.ensureRunning()
+        // 远程渠道的保活服务同理:Android 12+ 后台拉不起来,回到前台一并补上
+        (application as MikaApp).channels.ensureRunning()
     }
 
     override fun onResume() {
@@ -976,10 +978,10 @@ private fun MikaRoot(
                 onLogoutAll = { WebSites.logoutAll(context) },
             )
             val routeStore = remember { FileRouteStore.shared(context) }
-            var routeCount by remember { mutableStateOf<Int?>(null) }
+            var routeList by remember { mutableStateOf<List<com.wangzan101.mika.core.learn.replay.Route>?>(null) }
             // 第一次取记忆要读盘解密,放到后台线程;页面的协程跟着这一屏走
             val vmScope = rememberCoroutineScope()
-            LaunchedEffect(Unit) { routeCount = withContext(Dispatchers.IO) { runCatching { routeStore.count() }.getOrNull() } }
+            LaunchedEffect(Unit) { routeList = withContext(Dispatchers.IO) { runCatching { routeStore.all() }.getOrNull() } }
             val vm by produceState<MemoryViewModel?>(null) {
                 value = withContext(Dispatchers.IO) {
                     val bundled = GuideCatalog.loadBundled()
@@ -1002,9 +1004,14 @@ private fun MikaRoot(
                     if (open != null) m.select(if (open.draftId != null) Segment.Pending else Segment.Skills)
                 }
                 MemoryDataScreen(
-                    m, webSites, routeCount,
+                    m, webSites, routeList,
                     onClearRoutes = {
-                        vmScope.launch { routeCount = withContext(Dispatchers.IO) { routeStore.clear(); routeStore.count() } }
+                        vmScope.launch { routeList = withContext(Dispatchers.IO) { routeStore.clear(); routeStore.all() } }
+                    },
+                    onImportRoute = { r, replace ->
+                        vmScope.launch {
+                            routeList = withContext(Dispatchers.IO) { if (replace) routeStore.putReplacing(r) else routeStore.put(r); routeStore.all() }
+                        }
                     },
                     onBack = { memoryRuntime.requestOpen(null); nav.back() },
                     importRequest = openMemory?.import,

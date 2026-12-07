@@ -31,10 +31,6 @@ data class VolcRealtimeConfig(
         require(systemPrompt.length <= MAX_PROMPT_CHARS) { "Realtime system prompt is too long" }
         require(speaker.isNotBlank() && speaker.length <= 128) { "Invalid realtime speaker" }
         require(model.isNotBlank() && model.length <= 128 && model.all { it.code in 33..126 }) { "Invalid realtime model" }
-        // 能加 system 文字项的那套实时协议不注册前台工具:直接报错,免得每句请求都被悄悄丢掉
-        require(!(agentTools && protocol == CallVoiceProtocol.OPENAI_REALTIME)) {
-            "agentTools requires the VOLC_DUPLEX realtime protocol"
-        }
     }
 
     companion object {
@@ -54,7 +50,12 @@ internal object VolcRealtimeProtocol {
     const val CHUNK_BYTES = 640 // 20 ms of 16 kHz mono s16le.
     const val MAX_INPUT_BYTES = 5 * CHUNK_BYTES
     const val MAX_FRAME_CHARS = 72 * 1024
-    private const val MAX_OUTPUT_BYTES = OUTPUT_RATE * 2 // At most one second in one packet.
+    const val MAX_OUTPUT_BYTES = OUTPUT_RATE * 2 // At most one second in one packet.
+    // Self-hosted OpenAI-compatible servers (LocalAI) send a whole reply in one delta and repeat it in response.done.
+    const val OPENAI_MAX_FRAME_CHARS = 16 * 1024 * 1024
+    const val OPENAI_MAX_OUTPUT_BYTES = OUTPUT_RATE * 2 * 300
+    // OpenAI-protocol servers generate audio faster than real time (LocalAI: whole reply at once), so a reply piles up ahead of playback.
+    const val OPENAI_MAX_PENDING_BYTES = OPENAI_MAX_OUTPUT_BYTES
 
     const val SESSION_CREATED = "session.created"
     const val SESSION_UPDATED = "session.updated"
@@ -188,7 +189,7 @@ internal object VolcRealtimeProtocol {
 
     /**
      * Argument envelopes are tool-sized: a DTMF batch is tiny; tools carrying the user's words get a full utterance
-     * plus the other fields (title, note), all possibly sent as `\uXXXX` escapes. The words alone are checked
+     * plus the other fields (title, note, result_of), all possibly sent as `\uXXXX` escapes. The words alone are checked
      * against [MAX_UTTERANCE_CHARS] after parsing, so a near-limit utterance is never lost to the envelope.
      */
     fun maxArgumentCharsFor(name: String?): Int = when (name) {
@@ -197,7 +198,7 @@ internal object VolcRealtimeProtocol {
     }
 
     /** One escaped character takes at most six (`\uXXXX`); the rest covers keys, quotes and separators. */
-    private const val MAX_WORDS_ARGUMENT_CHARS = (MAX_UTTERANCE_CHARS + 2 * MAX_FUNCTION_ARGUMENT_CHARS) * 6 + MAX_FUNCTION_ARGUMENT_CHARS
+    private const val MAX_WORDS_ARGUMENT_CHARS = (MAX_UTTERANCE_CHARS + 3 * MAX_FUNCTION_ARGUMENT_CHARS) * 6 + MAX_FUNCTION_ARGUMENT_CHARS
 
     fun greeting(eventId: String, text: String): String = message("speech_text_buffer.commit", eventId) {
         put("text", text)
@@ -218,8 +219,8 @@ internal object VolcRealtimeProtocol {
         payload()
     }.toString()
 
-    fun parse(text: String): JsonObject? {
-        if (text.length > MAX_FRAME_CHARS) return null
+    fun parse(text: String, maxChars: Int = MAX_FRAME_CHARS): JsonObject? {
+        if (text.length > maxChars) return null
         return try {
             (Json.parseToJsonElement(text) as? JsonObject)?.takeIf { !it.string("type").isNullOrBlank() }
         } catch (_: IllegalArgumentException) {
@@ -227,11 +228,11 @@ internal object VolcRealtimeProtocol {
         }
     }
 
-    fun pcm(frame: JsonObject): ByteArray? {
+    fun pcm(frame: JsonObject, maxBytes: Int = MAX_OUTPUT_BYTES): ByteArray? {
         val base64 = frame.string("delta") ?: return null
-        if (base64.length > (MAX_OUTPUT_BYTES + 2) / 3 * 4) return null
+        if (base64.length > (maxBytes + 2) / 3 * 4) return null
         return try {
-            Base64.getDecoder().decode(base64).takeIf { it.size <= MAX_OUTPUT_BYTES && it.size % 2 == 0 }
+            Base64.getDecoder().decode(base64).takeIf { it.size <= maxBytes && it.size % 2 == 0 }
         } catch (_: IllegalArgumentException) {
             null
         }

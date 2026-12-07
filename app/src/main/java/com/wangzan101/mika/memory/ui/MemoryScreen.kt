@@ -71,6 +71,7 @@ import com.wangzan101.mika.skills.ui.SkillImportScreen
 import com.wangzan101.mika.skills.ui.SkillMarketScreen
 import com.wangzan101.mika.skills.ui.SkillsSection
 import com.wangzan101.mika.ui.Route
+import com.wangzan101.mika.core.learn.replay.Route as LearnedRoute
 
 private val SEGMENT_TAGS = Segment.entries.map { "segment-${it.name}" }
 
@@ -105,10 +106,12 @@ internal fun rememberMemoryViewModel(runtime: MemoryRuntime): State<MemoryViewMo
 fun MemoryDataScreen(
     vm: MemoryViewModel,
     webSites: WebSitesState,
-    routes: Int?,
+    routes: List<LearnedRoute>?,
     onClearRoutes: () -> Unit,
     onBack: () -> Unit,
     importRequest: SkillImportRequest? = null,
+    /** 收下导入的路线;第二个参数为真表示覆盖本机同一路线。 */
+    onImportRoute: (LearnedRoute, Boolean) -> Unit = { _, _ -> },
 ) {
     var page by rememberSaveable { mutableStateOf(MemoryDataPage.Home) }
     val toHome = { page = MemoryDataPage.Home }
@@ -117,11 +120,11 @@ fun MemoryDataScreen(
         MemoryDataPage.Home -> MemoryScreen(
             vm, onBack,
             webSitesCount = webSites.sites.size, onOpenWebSites = { page = MemoryDataPage.WebSites },
-            routes = routes, onOpenRoutes = { page = MemoryDataPage.Routes },
+            routes = routes?.size, onOpenRoutes = { page = MemoryDataPage.Routes },
             importRequest = importRequest,
         )
         MemoryDataPage.WebSites -> WebSitesScreen(webSites, onBack = toHome)
-        MemoryDataPage.Routes -> RoutesScreen(routes, onClear = onClearRoutes, onBack = toHome)
+        MemoryDataPage.Routes -> RoutesScreen(routes, onClear = onClearRoutes, onBack = toHome, onImport = onImportRoute)
     }
 }
 

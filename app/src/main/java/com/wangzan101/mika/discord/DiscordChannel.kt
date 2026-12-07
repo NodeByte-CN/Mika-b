@@ -2,6 +2,7 @@ package com.wangzan101.mika.discord
 
 import android.util.Log
 import com.wangzan101.mika.channel.ChannelInbox
+import com.wangzan101.mika.channel.ChannelPlaceholders
 import com.wangzan101.mika.channel.PendingChannelMessage
 import com.wangzan101.mika.core.agent.AttachmentLines
 import com.wangzan101.mika.core.cap.discord.DiscordApi
@@ -34,6 +35,7 @@ class DiscordChannel(
     override val supportsImages: Boolean = true
     override val confirms: Boolean = false
     @Volatile private var sink: ChannelInputSink? = null
+    private val placeholders = ChannelPlaceholders<String>()
     private val inbox = ChannelInbox(ID, activeAsk) { peer, notice ->
         reportImageFailure?.invoke(peer, notice) ?: send(peer, notice)
     }
@@ -72,8 +74,9 @@ class DiscordChannel(
 
                     is Delivery.Result -> sendText(account, peer, delivery.text, replyTo)
                     is Delivery.Ask -> sendText(account, peer, delivery.text, replyTo)
-                    is Delivery.Notice -> sendText(account, peer, delivery.text, replyTo)
+                    is Delivery.Notice -> placeholders.sent(delivery, sendText(account, peer, delivery.text, replyTo))
                 }
+                placeholders.retire(delivery) { api.deleteMessage(account.botToken, peer.threadId, it) }
                 SendOutcome.Delivered
             } catch (e: CancellationException) {
                 throw e
@@ -84,9 +87,10 @@ class DiscordChannel(
         }
     }
 
-    private suspend fun sendText(account: DiscordAccount, peer: ChannelPeer, text: String, replyTo: String?) {
+    private suspend fun sendText(account: DiscordAccount, peer: ChannelPeer, text: String, replyTo: String?): String? {
         val body = text.trim()
-        if (body.isNotEmpty()) api.sendMessage(account.botToken, peer.threadId, body, replyTo)
+        if (body.isEmpty()) return null
+        return api.sendMessage(account.botToken, peer.threadId, body, replyTo)
     }
 
     /** 网关收到的一条私信。没开始接收(还没登记到网关)时不处理,也不标记,留给重连后的补发。 */

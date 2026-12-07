@@ -2,6 +2,7 @@ package com.wangzan101.mika.slack
 
 import android.util.Log
 import com.wangzan101.mika.channel.ChannelInbox
+import com.wangzan101.mika.channel.ChannelPlaceholders
 import com.wangzan101.mika.channel.PendingChannelMessage
 import com.wangzan101.mika.core.agent.AttachmentLines
 import com.wangzan101.mika.core.cap.slack.SlackApi
@@ -37,6 +38,7 @@ class SlackChannel(
     override val confirms: Boolean = false
     @Volatile private var sink: ChannelInputSink? = null
     private val inboxLock = Mutex()
+    private val placeholders = ChannelPlaceholders<String>()
     private val inbox = ChannelInbox(ID, activeAsk) { peer, notice ->
         reportImageFailure?.invoke(peer, notice) ?: send(peer, notice)
     }
@@ -71,8 +73,9 @@ class SlackChannel(
                     is Delivery.Result -> sendText(account, peer, delivery.text, threadTs)
                     is Delivery.Ask -> sendText(account, peer, delivery.text, threadTs)
                     is Delivery.Progress -> sendText(account, peer, delivery.text, threadTs)
-                    is Delivery.Notice -> sendText(account, peer, delivery.text, threadTs)
+                    is Delivery.Notice -> placeholders.sent(delivery, sendText(account, peer, delivery.text, threadTs))
                 }
+                placeholders.retire(delivery) { api.deleteMessage(account.botToken, peer.threadId, it) }
                 SendOutcome.Delivered
             } catch (e: CancellationException) {
                 throw e
@@ -83,9 +86,10 @@ class SlackChannel(
         }
     }
 
-    private suspend fun sendText(account: SlackAccount, peer: ChannelPeer, text: String, threadTs: String?) {
+    private suspend fun sendText(account: SlackAccount, peer: ChannelPeer, text: String, threadTs: String?): String? {
         val body = text.trim()
-        if (body.isNotEmpty()) api.postMessage(account.botToken, peer.threadId, body, threadTs)
+        if (body.isEmpty()) return null
+        return api.postMessage(account.botToken, peer.threadId, body, threadTs)
     }
 
     /** 只验证和落盘，成功返回后 Socket 才确认。下载和投递留给收件协程。 */

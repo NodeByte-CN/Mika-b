@@ -1,7 +1,9 @@
 name: Mika Dev APK
 
-# Build a dev APK from any branch on demand (Actions › Mika Dev APK › Run workflow).
+# Build the owner's feature branch without requiring a PR or a main-branch push.
 on:
+  push:
+    branches: [feat/capsule-controls]
   workflow_dispatch:
 
 permissions:

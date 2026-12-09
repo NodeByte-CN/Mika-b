@@ -70,16 +70,16 @@ object ChannelText {
         val out = StringBuilder()
         var rest = text
         while (true) {
-            val open = FENCE.find(rest) ?: break
+            val open = FENCE_OPEN.find(rest) ?: break
             out.append(convertProse(rest.substring(0, open.range.first), slack))
             val bodyStart = open.range.last + 1
-            val close = rest.indexOf("```", bodyStart)
-            val body = if (close < 0) rest.substring(bodyStart) else rest.substring(bodyStart, close)
+            val close = FENCE_CLOSE.find(rest, bodyStart)
+            val body = if (close == null) rest.substring(bodyStart) else rest.substring(bodyStart, close.range.first)
             // 代码块内容原样保留;Slack 用不带语言标记的 ``` 围栏,纯文本直接去掉围栏。
             if (slack) out.append("```").append(escapeSlack(body.trimEnd('\n'))).append("```")
             else out.append(body.trimEnd('\n'))
-            if (close < 0) { rest = ""; break }
-            rest = rest.substring(close + 3)
+            if (close == null) { rest = ""; break }
+            rest = rest.substring(close.range.last + 1)
         }
         out.append(convertProse(rest, slack))
         return out.toString()
@@ -87,9 +87,13 @@ object ChannelText {
 
     private fun convertProse(text: String, slack: Boolean): String {
         if (text.isEmpty()) return text
-        // 行内代码先换成占位符,里面的星号、方括号不参与转换。
+        // 行内代码先换成占位符,里面的星号、方括号不参与转换;先认三反引号再认单反引号。
         val codes = mutableListOf<String>()
-        var s = INLINE_CODE.replace(text) { m ->
+        var s = INLINE_TRIPLE_CODE.replace(text) { m ->
+            codes += m.groupValues[1]
+            "\u0000${codes.size - 1}\u0000"
+        }
+        s = INLINE_CODE.replace(s) { m ->
             codes += m.groupValues[1]
             "\u0000${codes.size - 1}\u0000"
         }
@@ -124,7 +128,10 @@ object ChannelText {
 
     private const val CJK_SENTENCE_END = "。！？；…"
     private const val ASCII_SENTENCE_END = ".!?;"
-    private val FENCE = Regex("```[^\\n`]*\\n?")
+    // 按 CommonMark 认围栏代码块:开栏、闭栏都在行首(最多 3 空格缩进),行内的 ```x``` 归行内代码。
+    private val FENCE_OPEN = Regex("(?m)^ {0,3}```[^\\n`]*(?:\\r?\\n|\\z)")
+    private val FENCE_CLOSE = Regex("(?m)^ {0,3}```[ \\t]*(?=\\r?\\n|\\z)")
+    private val INLINE_TRIPLE_CODE = Regex("```((?:(?!```)[^\\n])+?)```")
     private val INLINE_CODE = Regex("`([^`\\n]+)`")
     private val LINK = Regex("!?\\[([^\\]\\n]*)]\\((\\S+?)\\)")
     private val HEADING = Regex("(?m)^#{1,6}[ \\t]+(.+?)[ \\t#]*$")

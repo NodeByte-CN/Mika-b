@@ -65,12 +65,22 @@ data class SlackMessage(
     val files: List<SlackFile> = emptyList(),
 )
 
+/** 频道里 @机器人 的事件类型;转成的 [SlackMessage.channelType] 也记成它,和私信("im")分开。 */
+const val SLACK_MENTION = "app_mention"
+
 /**
  * 私信里的一条消息(Socket 事件或 conversations.history 里的一项)转成 [SlackMessage]:
  * 只认普通消息和带文件的消息,机器人发的、编辑删除这类子类型都不要。两条来路同一套规则。
  */
-internal fun slackImMessageOf(json: Json, event: JsonObject, channelId: String, eventId: String?, teamId: String): SlackMessage? {
-    if (event["type"]?.jsonPrimitive?.contentOrNull != "message") return null
+internal fun slackImMessageOf(json: Json, event: JsonObject, channelId: String, eventId: String?, teamId: String): SlackMessage? =
+    slackMessageOf(json, event, channelId, eventId, teamId)
+
+/** [slackImMessageOf] 的规则,事件类型和记下的会话类型可换(频道里 @机器人 的事件见 [SLACK_MENTION])。 */
+internal fun slackMessageOf(
+    json: Json, event: JsonObject, channelId: String, eventId: String?, teamId: String,
+    type: String = "message", channelType: String = "im",
+): SlackMessage? {
+    if (event["type"]?.jsonPrimitive?.contentOrNull != type) return null
     val subtype = event["subtype"]?.jsonPrimitive?.contentOrNull
     if (subtype != null && subtype != "file_share") return null
     if (event["bot_id"]?.jsonPrimitive?.contentOrNull != null) return null
@@ -82,7 +92,7 @@ internal fun slackImMessageOf(json: Json, event: JsonObject, channelId: String, 
     return SlackMessage(
         eventId = eventId ?: event["client_msg_id"]?.jsonPrimitive?.contentOrNull ?: "$channelId:$ts",
         channelId = channelId,
-        channelType = "im",
+        channelType = channelType,
         userId = userId,
         teamId = teamId,
         text = event["text"]?.jsonPrimitive?.contentOrNull.orEmpty(),
@@ -192,6 +202,8 @@ class SlackApi(
         bytes: ByteArray,
         fileName: String,
         caption: String = "",
+        /** 有值时发到这个消息列里(和文字的 thread_ts 同一个值)。 */
+        threadTs: String? = null,
     ) = withContext(Dispatchers.IO) {
         val token = sanitizeToken(rawBotToken)
         val safeName = fileName.ifBlank { "image.jpg" }
@@ -223,6 +235,7 @@ class SlackApi(
                 })
             })
             put("channel_id", channelId)
+            if (!threadTs.isNullOrBlank()) put("thread_ts", threadTs)
             if (caption.isNotBlank()) put("initial_comment", ChannelText.format(caption, ChannelMarkup.SlackMrkdwn).take(MAX_MESSAGE_CHARS))
         }.toString()
         postJson("$baseUrl/files.completeUploadExternal", token, completePayload)
@@ -362,6 +375,7 @@ class SlackApi(
               "oauth_config": {
                 "scopes": {
                   "bot": [
+                    "app_mentions:read",
                     "chat:write",
                     "im:history",
                     "files:read",
@@ -372,6 +386,7 @@ class SlackApi(
               "settings": {
                 "event_subscriptions": {
                   "bot_events": [
+                    "app_mention",
                     "message.im"
                   ]
                 },

@@ -36,6 +36,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import com.wangzan101.mika.R
+import com.wangzan101.mika.channel.ui.ChannelGroupMentionSection
 import com.wangzan101.mika.core.cap.discord.DiscordApi
 import com.wangzan101.mika.core.cap.discord.DiscordAuthException
 import com.wangzan101.mika.core.cap.discord.DiscordBotIdentity
@@ -489,6 +490,19 @@ fun DiscordSettingsScreen(
                     onClick = { confirmUnbind = true },
                 )
             }
+
+            val groupPolicy by runtime.groupPolicy.collectAsState()
+            ChannelGroupMentionSection(
+                policy = groupPolicy,
+                onPolicyChange = { next ->
+                    scope.launch { withContext(Dispatchers.IO) { runtime.setGroupPolicy(next) } }
+                },
+                setupSteps = listOf(
+                    stringResource(R.string.discord_group_step1_title) to stringResource(R.string.discord_group_step1_sub),
+                    stringResource(R.string.discord_group_step2_title) to stringResource(R.string.discord_group_step2_sub),
+                    stringResource(R.string.discord_group_step3_title) to stringResource(R.string.discord_group_step3_sub),
+                ),
+            )
         }
 
         GroupLabel(stringResource(R.string.discord_capabilities_title))

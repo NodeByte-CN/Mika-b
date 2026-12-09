@@ -260,6 +260,8 @@ class DiscordApi(
         bytes: ByteArray,
         fileName: String,
         caption: String = "",
+        /** 有值时引用这条消息(和文字的 message_reference 同一个值)。 */
+        replyToMessageId: String? = null,
     ) = withContext(Dispatchers.IO) {
         val token = sanitizeToken(rawToken)
         val safeName = fileName.ifBlank { "image.jpg" }
@@ -271,6 +273,12 @@ class DiscordApi(
         }.toMediaType()
         val payloadJson = buildJsonObject {
             if (caption.isNotBlank()) put("content", caption.take(MAX_MESSAGE_CHARS))
+            if (!replyToMessageId.isNullOrBlank()) {
+                put("message_reference", buildJsonObject {
+                    put("message_id", replyToMessageId)
+                    put("fail_if_not_exists", false)
+                })
+            }
         }.toString()
         val body = MultipartBody.Builder()
             .setType(MultipartBody.FORM)

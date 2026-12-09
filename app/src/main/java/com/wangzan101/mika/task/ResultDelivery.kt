@@ -38,8 +38,9 @@ internal object ResultDelivery {
         }
         if (state != DeliveryState.Delivered) {
             val failed = state == DeliveryState.Failed
+            val notice = if (failed) RunRecovery.failedNotice(result.id) else RunRecovery.uncertainNotice(result.id)
             outbox.deliver(channel, peer, Delivery.Notice(
-                "${if (failed) "failed" else "uncertain"}:${result.id}", peer.threadId,
+                notice, peer.threadId,
                 tr(if (failed) R.string.recover_delivery_failed else R.string.recover_maybe_delivered)))
         }
         return state

@@ -165,7 +165,7 @@ Open the call record to review, edit, save and copy the draft. It stays encrypte
 ## Use it from WeChat, Telegram, Discord or Slack
 
 - Under Settings › Capabilities › Messaging channels you can connect WeChat, Telegram, Discord or Slack, message Mika from any device and run tasks remotely; it does the work on the phone and sends text and image results back.
-- Each channel connects directly with your own account or bot, with no shared relay server. Only private chats from your paired account are accepted; groups and other people are ignored.
+- Each channel connects directly with your own account or bot, with no shared relay server. By default only private chats from your paired account are accepted; Telegram, Discord and Slack can be opened up to groups step by step from the channel page (other people can chat, but can't use your phone unless you allow it).
 - WeChat links by QR code; Telegram, Discord and Slack use a bot you create yourself, paired in a private chat after you enter its token. See [Messaging channels](channels.en.md) for each channel's setup.
 
 ## Proactive: flag the notifications worth a look

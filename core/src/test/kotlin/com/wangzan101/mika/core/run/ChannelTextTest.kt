@@ -49,4 +49,41 @@ class ChannelTextTest {
         assertEquals(text, ChannelText.format(text, ChannelMarkup.Plain))
         assertEquals(text, ChannelText.format(text, ChannelMarkup.SlackMrkdwn))
     }
+
+    /** 行内成对的三反引号是行内代码,不是代码块围栏;里面的字不能被当成语言标记丢掉。 */
+    @Test fun inlineTripleBackticksKeepTheirContent() {
+        val mid = "先运行 ```npm install``` 再刷新"
+        assertEquals("先运行 npm install 再刷新", ChannelText.format(mid, ChannelMarkup.Plain))
+        assertEquals("先运行 `npm install` 再刷新", ChannelText.format(mid, ChannelMarkup.SlackMrkdwn))
+        assertEquals(mid, ChannelText.format(mid, ChannelMarkup.Markdown))
+
+        val lead = "```npm test``` 是测试命令"
+        assertEquals("npm test 是测试命令", ChannelText.format(lead, ChannelMarkup.Plain))
+        assertEquals("`npm test` 是测试命令", ChannelText.format(lead, ChannelMarkup.SlackMrkdwn))
+
+        val withStars = "run ```a*b*c``` and ```1 < 2```"
+        assertEquals("run a*b*c and 1 < 2", ChannelText.format(withStars, ChannelMarkup.Plain))
+        assertEquals("run `a*b*c` and `1 &lt; 2`", ChannelText.format(withStars, ChannelMarkup.SlackMrkdwn))
+
+        // CommonMark 里用三反引号包带单反引号的代码
+        val nested = "write ```a`b``` here"
+        assertEquals("write a`b here", ChannelText.format(nested, ChannelMarkup.Plain))
+    }
+
+    /** 行内没配对的三反引号不是围栏,后面的文字照原样发出。 */
+    @Test fun unpairedInlineTripleBackticksDoNotSwallowText() {
+        val text = "用 ``` 表示代码\n下一段"
+        assertEquals(text, ChannelText.format(text, ChannelMarkup.Plain))
+        assertEquals(text, ChannelText.format(text, ChannelMarkup.SlackMrkdwn))
+    }
+
+    /** 行首的代码块照旧:去语言标记、内容原样保留,前后段落不粘连,块内行中的 ``` 不提前收尾。 */
+    @Test fun fencedCodeBlockFollowedByParagraphStillWorks() {
+        val md = "上一段\n```kotlin\nval x = 1\n```\n下一段"
+        assertEquals("上一段\nval x = 1\n下一段", ChannelText.format(md, ChannelMarkup.Plain))
+        assertEquals("上一段\n```val x = 1```\n下一段", ChannelText.format(md, ChannelMarkup.SlackMrkdwn))
+
+        val inside = "```markdown\nuse ```x``` here\n```"
+        assertEquals("use ```x``` here", ChannelText.format(inside, ChannelMarkup.Plain))
+    }
 }

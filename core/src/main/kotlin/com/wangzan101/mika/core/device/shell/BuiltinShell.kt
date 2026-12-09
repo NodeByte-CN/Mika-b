@@ -112,7 +112,7 @@ enum class HelperRestart {
 sealed interface PairingDiscovery {
     data object Idle : PairingDiscovery
     data object Searching : PairingDiscovery
-    data class Found(val port: Int) : PairingDiscovery
+    data class Found(val port: Int, internal val otherPorts: List<Int> = emptyList()) : PairingDiscovery
 }
 
 /**

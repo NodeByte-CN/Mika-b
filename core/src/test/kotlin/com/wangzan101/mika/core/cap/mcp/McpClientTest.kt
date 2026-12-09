@@ -402,6 +402,39 @@ class McpClientTest {
         assertTrue(blind.images.isEmpty())
     }
 
+    /** MIME 带参数(image/png; charset=binary)是合法写法:落盘时按 image/png 认(ConversationMcpResultStore.extension),看图也一样。 */
+    @Test fun imageWhoseMimeCarriesParametersStillReachesVisionModel() = runBlocking {
+        val png = byteArrayOf(0x89.toByte(), 'P'.code.toByte(), 'N'.code.toByte(), 'G'.code.toByte())
+        val b64 = java.util.Base64.getEncoder().encodeToString(png)
+        val endpoint = FakeEndpoint().apply {
+            result = mcpToolResult(Json.parseToJsonElement("""{"content":[
+                {"type":"image","data":"$b64","mimeType":"image/png; charset=binary"}
+            ]}""").jsonObject)
+        }
+        val tools = toolDispatcher(FakeScreen(), visionEnabled = true, mcpServers = listOf(McpConnection(endpoint)))
+        assertEquals(listOf(png.toList()), tools.execute(Part.ToolCall("c", "mcp_demo__search", "{}"), ActionPass()).images.map { it.toList() })
+        val blind = toolDispatcher(FakeScreen(), mcpServers = listOf(McpConnection(endpoint)))
+            .execute(Part.ToolCall("c", "mcp_demo__search", "{}"), ActionPass())
+        assertTrue(blind.images.isEmpty())
+    }
+
+    /** 嵌入资源按 MIME 的类型部分归类:大写的 Image/JPEG、带参数的 audio/ogg; codecs=opus 也一样。 */
+    @Test fun embeddedResourceIsClassifiedByTheMediaType() = runBlocking {
+        val jpg = byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte(), 0xE0.toByte())
+        val b64 = java.util.Base64.getEncoder().encodeToString(jpg)
+        val endpoint = FakeEndpoint().apply {
+            result = mcpToolResult(Json.parseToJsonElement("""{"content":[
+                {"type":"resource","resource":{"uri":"file:///b.jpg","mimeType":"Image/JPEG; name=b.jpg","blob":"$b64"}},
+                {"type":"resource","resource":{"uri":"file:///b.ogg","mimeType":"audio/ogg; codecs=opus","blob":"AAAA"}}
+            ]}""").jsonObject)
+        }
+        val tools = toolDispatcher(FakeScreen(), visionEnabled = true, mcpServers = listOf(McpConnection(endpoint)))
+        val result = tools.execute(Part.ToolCall("c", "mcp_demo__search", "{}"), ActionPass())
+        val files = result.content["files"]!!.jsonArray.map { it.jsonObject }
+        assertEquals(listOf("image", "audio"), files.map { it["kind"]!!.jsonPrimitive.content })
+        assertEquals(listOf(jpg.toList()), result.images.map { it.toList() })
+    }
+
     @Test fun resourceAndPromptBinaryBecomeAttachments() {
         val resource = mcpResourceResult(Json.parseToJsonElement(
             """{"contents":[{"uri":"file:///a.png","mimeType":"image/png","blob":"AAAA"}]}""").jsonObject)

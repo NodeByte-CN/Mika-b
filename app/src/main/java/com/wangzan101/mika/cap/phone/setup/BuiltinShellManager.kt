@@ -347,9 +347,9 @@ class BuiltinShellManager(context: Context, private val hub: HelperHub, private 
             cm.allNetworks.any { cm.getNetworkCapabilities(it)?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true }
         }.getOrDefault(true)
 
-        override suspend fun findPairingPort(timeoutMs: Long): Int? =
-            finder.findPorts(AdbServiceTypes.PAIRING, timeoutMs).firstOrNull()
-                .also { Log.i(PAIRING_TAG, if (it != null) "found the pairing window on port $it" else "no pairing window within $timeoutMs ms") }
+        override suspend fun findPairingPorts(timeoutMs: Long): List<Int> =
+            finder.findPorts(AdbServiceTypes.PAIRING, timeoutMs)
+                .also { Log.i(PAIRING_TAG, if (it.isNotEmpty()) "found pairing ports $it" else "no pairing window within $timeoutMs ms") }
 
         override fun pair(port: Int, code: String) {
             AdbPairing(AndroidAdb.tls(AndroidAdb.pairingIdentity(app))).pair(LOCALHOST, port, code)

@@ -1,5 +1,6 @@
 package com.wangzan101.mika.telegram
 
+import com.wangzan101.mika.channel.ChannelGroups
 import com.wangzan101.mika.core.cap.telegram.TelegramAccount
 import com.wangzan101.mika.core.run.ChannelPeer
 import com.wangzan101.mika.core.workspace.AtomicFiles
@@ -50,6 +51,8 @@ class TelegramStore(
     private val credentials = File(dir, "account.enc")
     private val stateFile = File(dir, "state.json")
     @Volatile private var account: TelegramAccount? = readAccount()
+    /** 群里 @Mika 的开关;主人是绑定的那个 Telegram 用户。 */
+    val groups = ChannelGroups(File(dir, "group_policy.json")) { account?.ownerUserId?.toString() }
     private var state = readState()
     private val _allowUnlock = MutableStateFlow(readUnlockAllowed())
     private var revocationPending = false
@@ -139,9 +142,14 @@ class TelegramStore(
     @Synchronized fun accepts(peer: ChannelPeer, expectedAccount: TelegramAccount? = null): Boolean {
         val current = account ?: return false
         val ownerId = current.ownerUserId.toString()
-        return (expectedAccount == null || expectedAccount == current) && state.enabled &&
-            peer.channelId == TelegramChannel.ID && peer.peerId == ownerId &&
-            state.threads[ownerId] == peer.threadId
+        if ((expectedAccount != null && expectedAccount != current) || !state.enabled || peer.channelId != TelegramChannel.ID) {
+            return false
+        }
+        return if (peer.group != null) {
+            groups.accepts(peer)
+        } else {
+            peer.peerId == ownerId && state.threads[ownerId] == peer.threadId
+        }
     }
 
     @Synchronized fun hasMessage(messageId: String) =

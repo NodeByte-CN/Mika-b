@@ -33,6 +33,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -117,6 +119,7 @@ fun ChatDrawer(
     modifier: Modifier = Modifier,
     containerColor: Color = MikaTheme.colors.bg,
     permanent: Boolean = false,
+    open: Boolean = true,
     onShowScreen: (() -> Unit)? = null,
 ) {
     val c = MikaTheme.colors
@@ -158,113 +161,133 @@ fun ChatDrawer(
         }
         // 搜索时搜索框下面按归档状态筛;归档视图里没有搜索,自然也没有这一行
         if (searchActive) SearchArchiveFilterRow(searchFilter, onSearchFilterChange)
-        // 侧栏关着时列表只剩末尾那一项;打开时对话插在它前面,列表会按原来那一项停在最底下。最上面一项变了就回到顶上
-        val list = rememberLazyListState()
-        val first = when {
-            archivedView -> "h-archive"
-            searchActive -> "h-search"
-            sections.running.isNotEmpty() -> "h-running"
-            showProjectsSection -> "h-projects"
-            sections.pinned.isNotEmpty() -> "h-pinned"
-            sections.recent.isNotEmpty() -> "h-recent"
-            else -> "end"
+        // 普通列表的滚动位置在抽屉收起和切入搜索/归档期间保留;收起时不挂载 LazyColumn,避免空列表把位置夹回顶部
+        val normalList = rememberLazyListState()
+        val normalFirst = drawerNormalFirstKey(sections, showProjectsSection, hasArchiveEntry = !selecting && archived.isNotEmpty())
+        var lastNormalFirst by remember { mutableStateOf<String?>(null) }
+        val mode = when {
+            searchActive -> DrawerListMode.Search
+            archivedView -> DrawerListMode.Archive
+            else -> DrawerListMode.Normal
         }
-        LaunchedEffect(first) { list.requestScrollToItem(0) }
         val terms = remember(query) { ConversationSearch.termsOf(query) }
         // 归档视图按本周 / 本月 / 更早分组;分组也跟着列表走
         val archiveGrouping = remember(archived) { archiveGroups(archived, System.currentTimeMillis()) }
-        LazyColumn(Modifier.fillMaxWidth().weight(1f).lazyListScrollbar(list), state = list) {
-            if (searchActive) {
-                item("h-search") { SectionLabel(stringResource(R.string.drawer_search_results)) }
-                // 扫正文期间一直提示;标题命中已经列出来时也提示,表示结果还会补全
-                if (search?.searching != false) item("searching") { SearchHint(stringResource(R.string.drawer_searching)) }
-                items(search?.hits.orEmpty(), key = { "s-${it.id}" }) {
-                    // 「只看已归档」时每一行都是归档的,不用再标;其余筛选用归档小图标把收起来的对话标出来
-                    ConversationEntry(it, onOpen, onActions, terms, showArchivedMark = searchFilter != SearchArchiveFilter.Archived, showProjectMark = true)
+        if (open) {
+            key(mode) {
+                val list = when (mode) {
+                    DrawerListMode.Normal -> normalList
+                    DrawerListMode.Search, DrawerListMode.Archive -> rememberLazyListState()
                 }
-                if (search != null && !search.searching && search.hits.isEmpty()) {
-                    item("search-empty") { SearchEmpty(query) }
-                }
-                if (search?.truncated == true) {
-                    item("search-more") { SearchHint(stringResource(R.string.drawer_search_truncated, ConversationSearch.MAX_HITS)) }
-                }
-            } else if (archivedView) {
-                item("h-archive") { ArchiveHeader(archived.size, onExitArchive) }
-                if (archived.isEmpty()) item("archive-empty") { ArchiveEmpty() }
-                archiveGrouping.forEach { group ->
-                    item("h-archive-${group.period.name}") { SectionLabel(archivePeriodLabel(group.period)) }
-                    items(group.rows, key = { "a-${it.id}" }) {
-                        ConversationEntry(
-                            it, onOpen, onActions, showArchivedMark = false, showProjectMark = true,
-                            selecting = selecting, selected = it.id in selected, onToggleSelect = onToggleSelect,
-                        )
-                    }
-                }
-            } else {
-                if (sections.running.isNotEmpty()) {
-                    // 「进行中」这一段的右边进「后台屏」页:看每个在跑的任务正在用哪个 App、实时画面
-                    item("h-running") { RunningLabel(onScreens) }
-                    items(sections.running, key = { "r-${it.id}" }) {
-                        ConversationEntry(it, onOpen, onActions, selecting = selecting, selected = it.id in selected, onToggleSelect = onToggleSelect, showProjectMark = true)
-                    }
-                }
-                if (showProjectsSection) {
-                    item("h-projects") { ProjectsHeader(onNewProject = onNewProject) }
-                    sections.projects.forEach { group ->
-                        val collapsed = group.project.id in collapsedProjects
-                        item("proj-h-${group.project.id}") {
-                            ProjectGroupHeader(
-                                project = group.project,
-                                count = group.rows.size,
-                                collapsed = collapsed,
-                                onToggle = { onToggleProject(group.project.id) },
-                                onNewChat = { onNewInProject(group.project.id) },
-                                onActions = { bounds -> onProjectActions(group.project, bounds) },
-                            )
+                if (mode == DrawerListMode.Normal) {
+                    LaunchedEffect(normalFirst) {
+                        val firstVisibleKey = normalList.layoutInfo.visibleItemsInfo.firstOrNull()?.key
+                        if (shouldResetDrawerScrollToTop(lastNormalFirst, normalFirst, firstVisibleKey, normalList.firstVisibleItemScrollOffset)) {
+                            normalList.requestScrollToItem(0)
                         }
-                        if (!collapsed) {
-                            if (group.rows.isEmpty()) {
-                                item("proj-empty-${group.project.id}") {
-                                    Text(
-                                        stringResource(R.string.drawer_project_empty),
-                                        Modifier.padding(start = 36.dp, end = 20.dp, top = 2.dp, bottom = 6.dp),
-                                        style = MikaType.Hint, color = c.ink3,
+                        lastNormalFirst = normalFirst
+                    }
+                } else if (mode == DrawerListMode.Search) {
+                    LaunchedEffect(query, searchFilter) {
+                        list.requestScrollToItem(0)
+                    }
+                }
+                LazyColumn(Modifier.fillMaxWidth().weight(1f).lazyListScrollbar(list), state = list) {
+                    if (searchActive) {
+                        item("h-search") { SectionLabel(stringResource(R.string.drawer_search_results)) }
+                        // 扫正文期间一直提示;标题命中已经列出来时也提示,表示结果还会补全
+                        if (search?.searching != false) item("searching") { SearchHint(stringResource(R.string.drawer_searching)) }
+                        items(search?.hits.orEmpty(), key = { "s-${it.id}" }) {
+                            // 「只看已归档」时每一行都是归档的,不用再标;其余筛选用归档小图标把收起来的对话标出来
+                            ConversationEntry(it, onOpen, onActions, terms, showArchivedMark = searchFilter != SearchArchiveFilter.Archived, showProjectMark = true)
+                        }
+                        if (search != null && !search.searching && search.hits.isEmpty()) {
+                            item("search-empty") { SearchEmpty(query) }
+                        }
+                        if (search?.truncated == true) {
+                            item("search-more") { SearchHint(stringResource(R.string.drawer_search_truncated, ConversationSearch.MAX_HITS)) }
+                        }
+                    } else if (archivedView) {
+                        item("h-archive") { ArchiveHeader(archived.size, onExitArchive) }
+                        if (archived.isEmpty()) item("archive-empty") { ArchiveEmpty() }
+                        archiveGrouping.forEach { group ->
+                            item("h-archive-${group.period.name}") { SectionLabel(archivePeriodLabel(group.period)) }
+                            items(group.rows, key = { "a-${it.id}" }) {
+                                ConversationEntry(
+                                    it, onOpen, onActions, showArchivedMark = false, showProjectMark = true,
+                                    selecting = selecting, selected = it.id in selected, onToggleSelect = onToggleSelect,
+                                )
+                            }
+                        }
+                    } else {
+                        if (sections.running.isNotEmpty()) {
+                            // 「进行中」这一段的右边进「后台屏」页:看每个在跑的任务正在用哪个 App、实时画面
+                            item("h-running") { RunningLabel(onScreens) }
+                            items(sections.running, key = { "r-${it.id}" }) {
+                                ConversationEntry(it, onOpen, onActions, selecting = selecting, selected = it.id in selected, onToggleSelect = onToggleSelect, showProjectMark = true)
+                            }
+                        }
+                        if (showProjectsSection) {
+                            item("h-projects") { ProjectsHeader(onNewProject = onNewProject) }
+                            sections.projects.forEach { group ->
+                                val collapsed = group.project.id in collapsedProjects
+                                item("proj-h-${group.project.id}") {
+                                    ProjectGroupHeader(
+                                        project = group.project,
+                                        count = group.rows.size,
+                                        collapsed = collapsed,
+                                        onToggle = { onToggleProject(group.project.id) },
+                                        onNewChat = { onNewInProject(group.project.id) },
+                                        onActions = { bounds -> onProjectActions(group.project, bounds) },
                                     )
                                 }
-                            } else {
-                                items(group.rows, key = { "proj-${group.project.id}-${it.id}" }) {
-                                    ConversationEntry(
-                                        it, onOpen, onActions, selecting = selecting, selected = it.id in selected,
-                                        onToggleSelect = onToggleSelect,
-                                    )
+                                if (!collapsed) {
+                                    if (group.rows.isEmpty()) {
+                                        item("proj-empty-${group.project.id}") {
+                                            Text(
+                                                stringResource(R.string.drawer_project_empty),
+                                                Modifier.padding(start = 36.dp, end = 20.dp, top = 2.dp, bottom = 6.dp),
+                                                style = MikaType.Hint, color = c.ink3,
+                                            )
+                                        }
+                                    } else {
+                                        items(group.rows, key = { "proj-${group.project.id}-${it.id}" }) {
+                                            ConversationEntry(
+                                                it, onOpen, onActions, selecting = selecting, selected = it.id in selected,
+                                                onToggleSelect = onToggleSelect,
+                                            )
+                                        }
+                                    }
                                 }
                             }
                         }
+                        if (sections.pinned.isNotEmpty()) {
+                            item("h-pinned") { SectionLabel(stringResource(R.string.drawer_pinned)) }
+                            items(sections.pinned, key = { "p-${it.id}" }) {
+                                ConversationEntry(
+                                    it, onOpen, onActions, selecting = selecting, selected = it.id in selected,
+                                    onToggleSelect = onToggleSelect,
+                                )
+                            }
+                        }
+                        if (sections.recent.isNotEmpty()) {
+                            item("h-recent") { SectionLabel(stringResource(R.string.drawer_recent)) }
+                            items(sections.recent, key = { "c-${it.id}" }) {
+                                ConversationEntry(
+                                    it, onOpen, onActions, selecting = selecting, selected = it.id in selected,
+                                    onToggleSelect = onToggleSelect,
+                                )
+                            }
+                        }
                     }
-                }
-                if (sections.pinned.isNotEmpty()) {
-                    item("h-pinned") { SectionLabel(stringResource(R.string.drawer_pinned)) }
-                    items(sections.pinned, key = { "p-${it.id}" }) {
-                        ConversationEntry(
-                            it, onOpen, onActions, selecting = selecting, selected = it.id in selected,
-                            onToggleSelect = onToggleSelect,
-                        )
+                    if (!searchActive && !selecting && !archivedView && archived.isNotEmpty()) {
+                        item("archive-entry") { ArchiveEntry(archived.size, onOpenArchive) }
                     }
-                }
-                if (sections.recent.isNotEmpty()) {
-                    item("h-recent") { SectionLabel(stringResource(R.string.drawer_recent)) }
-                    items(sections.recent, key = { "c-${it.id}" }) {
-                        ConversationEntry(
-                            it, onOpen, onActions, selecting = selecting, selected = it.id in selected,
-                            onToggleSelect = onToggleSelect,
-                        )
-                    }
+                    item(DRAWER_END_KEY) { Box(Modifier.height(12.dp)) }
                 }
             }
-            if (!searchActive && !selecting && !archivedView && archived.isNotEmpty()) {
-                item("archive-entry") { ArchiveEntry(archived.size, onOpenArchive) }
-            }
-            item("end") { Box(Modifier.height(12.dp)) }
+        } else {
+            Box(Modifier.fillMaxWidth().weight(1f))
         }
         // 批量删除的进度 / 结果在底部停留几秒
         deleteBatch?.let { DeleteStatusBar(it) }
@@ -297,3 +320,5 @@ fun ChatDrawer(
         }
     }
 }
+
+private enum class DrawerListMode { Normal, Search, Archive }

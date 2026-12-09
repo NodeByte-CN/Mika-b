@@ -168,6 +168,12 @@ class ShizukuShellUserService : IMikaShell.Stub {
     override fun visibleOnMainScreen(packageName: String, userId: Int): Boolean =
         delegate.visibleOnMainScreen(packageName, userId)
 
+    override fun audibleApps(displayId: Int, keys: Array<String>?): Array<String>? =
+        delegate.audibleApps(displayId, keys)
+
+    override fun silencePlayers(packageName: String, userId: Int): Boolean =
+        delegate.silencePlayers(packageName, userId)
+
     override fun finishDisplay(displayId: Int, keep: Array<String>?, close: Array<String>?): Bundle? =
         delegate.finishDisplay(displayId, keep, close)
 
@@ -218,6 +224,18 @@ class ShizukuShellUserService : IMikaShell.Stub {
 
     override fun resizeDisplay(displayId: Int, surface: Surface, width: Int, height: Int, dpi: Int): Boolean =
         delegate.resizeDisplay(displayId, surface, width, height, dpi)
+
+    override fun injectTouchEvent(
+        displayId: Int,
+        action: Int,
+        downTime: Long,
+        eventTime: Long,
+        pointerIds: IntArray?,
+        xs: FloatArray?,
+        ys: FloatArray?,
+    ): Boolean = delegate.injectTouchEvent(displayId, action, downTime, eventTime, pointerIds, xs, ys)
+
+    override fun keyInjectState(): Int = delegate.keyInjectState()
 
     override fun destroy() {
         runCatching { delegate.releaseAll() }

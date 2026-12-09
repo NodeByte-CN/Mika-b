@@ -60,6 +60,14 @@ class PairingNoticeTest {
         )
     }
 
+    @Test
+    fun discoveryAfterAClosedWindowUpdatesTheNoticeOnlyWhenANewPortIsFound() {
+        val failure = BuiltinShellStatus.Failed(BuiltinShellFailure.PairingWindowClosed)
+        val retry = PairingNotice.of(failure, PairingDiscovery.Idle) as PairingNotice.EnterCode
+        assertEquals(retry, PairingNotice.of(failure, PairingDiscovery.Searching))
+        assertEquals(retry.copy(port = 38000), PairingNotice.of(failure, PairingDiscovery.Found(38000)))
+    }
+
     /** 配对失效:引导页让用户重新配对,找到配对窗口后和没配对时一样给输入框,还在找时一样先静静备好;没在找时照旧请用户回 Mika。 */
     @Test
     fun revokedPairingGetsTheInputOnceThePairingWindowIsFound() {

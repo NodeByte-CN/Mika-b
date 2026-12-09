@@ -289,4 +289,54 @@ class RunStoreTest {
         assertTrue(external.resolve("run.json").isFile)
         assertEquals(1, s.list().size)
     }
+
+    /** 生产代码每次任务都新建 RunStore:并发任务开第二个实例时,字节配额不能删掉第一个实例还在写的目录。 */
+    @Test fun byteLimitAcrossStoreInstancesNeverEvictsAnOpenRun() {
+        val s1 = store(keep = 30, keepDays = 7, maxBytes = 2_000)
+        val s2 = store(keep = 30, keepDays = 7, maxBytes = 2_000)
+        val open = s1.open("并发中")
+        open.media(1, ByteArray(2_500))
+        val screen = tmp.root.resolve("files/runs/${open.runId}/screens/0001.jpg")
+        val deadline = System.currentTimeMillis() + 5_000
+        while (!screen.isFile && System.currentTimeMillis() < deadline) Thread.sleep(10)
+        assertTrue(screen.isFile)
+
+        clock += 1_000
+        val other = s2.open("后来者")
+        assertTrue("并发运行目录被另一个 RunStore 实例删掉了", tmp.root.resolve("files/runs/${open.runId}").isDirectory)
+        assertTrue(screen.isFile)
+        other.close()
+        open.close()
+        assertTrue(open.runId in s2.list().map { it.id })
+    }
+
+    /** 正在写的运行即使落到 keep/keepDays 窗口之外,过期分支也不能把它删掉。 */
+    @Test fun expiredRetentionNeverEvictsAnOpenRun() {
+        val s = store(keep = 1, keepDays = 0)
+        val open = s.open("还没结束")
+        clock += 1_000
+        val newer = s.open("新任务")
+        assertTrue("正在写的运行被过期分支删掉了", tmp.root.resolve("files/runs/${open.runId}").isDirectory)
+        newer.close()
+        open.close()
+    }
+
+    /** 另一处代码新建 RunStore 清掉截图后,共享大小缓存随之失效,原实例不再按旧体积误删旧记录。 */
+    @Test fun clearScreensFromAnotherStoreInvalidatesCachedSizes() {
+        val s1 = store(keep = 30, keepDays = 7, maxBytes = 2_000)
+        val s2 = store(keep = 30, keepDays = 7, maxBytes = 2_000)
+        val first = s1.open("旧运行").also { h -> h.media(1, ByteArray(1_500)); h.close() }.runId
+        clock += 1_000
+        s1.open("触发缓存").close()
+        assertTrue(tmp.root.resolve("files/runs/$first").isDirectory)
+
+        s2.clearScreens()
+        assertNull(s1.screen(first, 1))
+
+        clock += 1_000
+        s1.open("新运行").also { h -> h.media(1, ByteArray(1_000)); h.close() }
+        clock += 1_000
+        s1.open("再开一次").close()
+        assertTrue("清截图后体积已在上限内,不该按旧缓存删掉 $first", first in s1.list().map { it.id })
+    }
 }

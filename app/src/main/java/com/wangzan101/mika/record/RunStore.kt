@@ -72,11 +72,12 @@ class RunStore internal constructor(
         val id = "$stamp-$suffix"
         val dir = File(root, id)
         dir.mkdirs()
-        synchronized(live) { live += id }
+        val state = stateOf(root)
+        synchronized(state.live) { state.live += id }
         val handle = RunHandle(id, dir, RunSummary(id = id, goal = Redactor.text(goal), startedAtMs = start), encode, metrics::append) {
-            synchronized(live) { live -= id }
+            synchronized(state.live) { state.live -= id }
         }
-        prune(runDirs())
+        prune(root, runDirs())
         return handle
     }
 
@@ -141,6 +142,7 @@ class RunStore internal constructor(
             val summary = RunEvent.json.decodeFromString(RunSummary.serializer(), summaryFile.readText()).with(e)
             val text = RunEvent.json.encodeToString(RunSummary.serializer(), summary)
             if (!AtomicFiles.write(summaryFile, text, durable = false, move = AtomicFiles.Move.Rename)) error("rename failed")
+            invalidateSize(root, runId)
             if (e is RunEvent.OutcomeJudged) metrics.update(runId) { it.copy(judged = e.outcome) }
         }.onFailure { runCatching { MikaLog.w(TAG, "could not append to run $runId", it) } }
     }
@@ -150,7 +152,7 @@ class RunStore internal constructor(
     /** 复制到外部文件目录的 runs/ 下,便于拉到开发机(调试版和评测用);那边按同样的规则保留。 */
     fun mirrorToExternal(runId: String) {
         val ext = File(externalDir() ?: return, "runs")
-        if (copyTo(runId, File(ext, runId))) runCatching { prune(dirsIn(ext)) }
+        if (copyTo(runId, File(ext, runId))) runCatching { prune(ext, dirsIn(ext)) }
     }
 
     /** 把一次运行的整个目录复制到 [dest](评测把每题的记录放到自己的结果目录下)。 */
@@ -167,10 +169,14 @@ class RunStore internal constructor(
 
     /** 删掉所有运行记录里的读屏画面,事件和小结留着(关掉「保留运行截图」时用)。 */
     fun clearScreens() {
-        synchronized(sizes) { sizes.clear() }
+        clearSizes(root)
         runDirs().forEach { File(it, "screens").deleteRecursively() }
+        clearSizes(root)
         externalDir()?.let { external ->
-            dirsIn(File(external, "runs")).forEach { File(it, "screens").deleteRecursively() }
+            val ext = File(external, "runs")
+            clearSizes(ext)
+            dirsIn(ext).forEach { File(it, "screens").deleteRecursively() }
+            clearSizes(ext)
         }
     }
 
@@ -179,31 +185,28 @@ class RunStore internal constructor(
     private fun dirsIn(parent: File): List<File> =
         parent.listFiles { f -> f.isDirectory && ID_RE.matches(f.name) }.orEmpty().sortedBy { it.name }
 
-    /** 这个进程里开着、还在写的运行;字节配额不删它们,也不缓存它们的大小。 */
-    private val live = mutableSetOf<String>()
-    /** 写完的运行目录大小(按路径);不再变,每次开新运行不用把所有目录重新量一遍。 */
-    private val sizes = mutableMapOf<File, Long>()
-
     /** 运行开始的时刻:取目录名里的时间戳(本地时间,和 [open] 起名一致);解析不出用目录时间。 */
     private fun startedAt(dir: File): Long =
         runCatching { SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).parse(dir.name.take(15))?.time }.getOrNull() ?: dir.lastModified()
 
-    /** [dirs] 从旧到新:先删既不在 [keepDays] 天内、也不在最近 [keep] 次里的;剩下的超过 [maxBytes] 再从最旧的删起。 */
-    private fun prune(dirs: List<File>) {
+    /** [dirs] 从旧到新:先删既不在 [keepDays] 天内、也不在最近 [keep] 次里的;剩下的超过 [maxBytes] 再从最旧的删起。还在写的运行不删。 */
+    private fun prune(parent: File, dirs: List<File>) {
+        val state = stateOf(parent)
+        val running = synchronized(state.live) { state.live.toSet() }
         val cutoff = clock() - keepDays * DAY_MS
         val recent = dirs.takeLast(keep).toSet()
-        val (kept, expired) = dirs.partition { it in recent || startedAt(it) >= cutoff }
+        val (kept, expired) = dirs.partition { it.name in running || it in recent || startedAt(it) >= cutoff }
         expired.forEach { it.deleteRecursively() }
-        val running = synchronized(live) { live.toSet() }
-        val measured = synchronized(sizes) {
-            sizes.keys.retainAll(kept.toSet())
-            kept.associateWith { d -> if (d.name in running) DirQuota.sizeOf(d) else sizes.getOrPut(d) { DirQuota.sizeOf(d) } }
+        val keptNames = kept.mapTo(HashSet()) { it.name }
+        val measured = synchronized(state.sizes) {
+            state.sizes.keys.retainAll(keptNames)
+            kept.associateWith { d -> if (d.name in running) DirQuota.sizeOf(d) else state.sizes.getOrPut(d.name) { DirQuota.sizeOf(d) } }
         }
         val over = measured.values.sum() - maxBytes
         if (over <= 0) return
         val evictable = kept.filter { it.name !in running }
         DirQuota.evict(evictable, measured, over)
-        synchronized(sizes) { evictable.filterNot(File::exists).forEach(sizes::remove) }
+        synchronized(state.sizes) { evictable.filterNot(File::exists).forEach { state.sizes.remove(it.name) } }
     }
 
     companion object {
@@ -222,6 +225,32 @@ class RunStore internal constructor(
         private const val DAY_MS = 24L * 60 * 60 * 1000
         private const val ALPHABET = "abcdefghijklmnopqrstuvwxyz0123456789"
         private val ID_RE = Regex("""\d{8}-\d{6}-[a-z0-9]{6}""")
+
+        /** 同一 runs/ 目录在进程内共享在跑集合和目录大小缓存:每次任务都新建 RunStore,跨实例也要护住正在写的目录、复用缓存。 */
+        private class DirState {
+            val live = mutableSetOf<String>()
+            val sizes = mutableMapOf<String, Long>()
+        }
+
+        private val dirStates = mutableMapOf<File, DirState>()
+
+        private fun canonicalKey(parent: File): File =
+            runCatching { parent.canonicalFile }.getOrElse { parent.absoluteFile }
+
+        private fun stateOf(parent: File): DirState {
+            val key = canonicalKey(parent)
+            return synchronized(dirStates) { dirStates.getOrPut(key) { DirState() } }
+        }
+
+        private fun clearSizes(parent: File) {
+            val state = synchronized(dirStates) { dirStates[canonicalKey(parent)] } ?: return
+            synchronized(state.sizes) { state.sizes.clear() }
+        }
+
+        private fun invalidateSize(parent: File, runId: String) {
+            val state = synchronized(dirStates) { dirStates[canonicalKey(parent)] } ?: return
+            synchronized(state.sizes) { state.sizes.remove(runId) }
+        }
 
         internal fun screenPath(id: Int) = "screens/%04d.jpg".format(Locale.US, id)
     }

@@ -81,6 +81,38 @@ fun drawerSelectableIds(
     if (archivedView) archived.mapNotNull { it.id }.toSet()
     else (sections.running + sections.pinned + sections.recent + sections.projects.flatMap { it.rows }).mapNotNull { it.id }.toSet()
 
+internal const val DRAWER_END_KEY = "end"
+
+/** 普通侧栏列表最上面一项的键;没有内容时只剩末尾占位。 */
+internal fun drawerNormalFirstKey(
+    sections: DrawerSections,
+    showProjectsSection: Boolean,
+    hasArchiveEntry: Boolean = false,
+): String = when {
+    sections.running.isNotEmpty() -> "h-running"
+    showProjectsSection -> "h-projects"
+    sections.pinned.isNotEmpty() -> "h-pinned"
+    sections.recent.isNotEmpty() -> "h-recent"
+    hasArchiveEntry -> "archive-entry"
+    else -> DRAWER_END_KEY
+}
+
+/**
+ * 普通列表顶部段键变化时是否该回到顶上:
+ * 首次进入或从状态恢复时不强行回顶;从空列表首次加载出内容时必须回顶,避免按末尾占位键跳到底部;
+ * 原本停在旧首项最顶上、而新段插在它前面时也回顶把新段露出来,已经往下翻则保持当前位置。
+ */
+internal fun shouldResetDrawerScrollToTop(
+    previousFirstKey: String?,
+    currentFirstKey: String,
+    firstVisibleKey: Any?,
+    firstVisibleScrollOffset: Int,
+): Boolean {
+    if (previousFirstKey == null || previousFirstKey == currentFirstKey) return false
+    if (previousFirstKey == DRAWER_END_KEY) return true
+    return firstVisibleKey == previousFirstKey && firstVisibleScrollOffset == 0
+}
+
 /** 搜索候选:删掉的当场不搜;再按归档状态筛,全部时归档的也搜(结果行带归档标记)。 */
 internal fun drawerSearchCandidates(
     all: List<ConversationSummary>,

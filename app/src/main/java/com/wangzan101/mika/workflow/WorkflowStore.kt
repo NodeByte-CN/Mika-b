@@ -219,13 +219,14 @@ class WorkflowStore(private val file: File, private val cipher: KeyCipher, priva
         const val FILE = "workflows-v1.bin"
         const val MAX_TEMPLATES = 30
         const val MAX_RUNS = 50
+        const val MIN_STEPS = 2
         const val MAX_STEPS = 8
         const val MAX_ATTEMPTS = 10
         const val MAX_INPUT = 4000
         const val MAX_RESULT = 12000
         private fun requireProblem(ok: Boolean, problem: WorkflowProblem) { if (!ok) throw WorkflowException(problem) }
         private fun checkTemplate(title: String, steps: List<WorkflowStep>) {
-            requireProblem(title.isNotBlank() && title.length <= 100 && steps.size in 2..MAX_STEPS &&
+            requireProblem(title.isNotBlank() && title.length <= 100 && steps.size in MIN_STEPS..MAX_STEPS &&
                 steps.map { it.id }.distinct().size == steps.size && steps.all {
                     it.id.isNotBlank() && it.title.isNotBlank() && it.title.length <= 100 && it.instruction.isNotBlank() && it.instruction.length <= 2000
                 }, WorkflowProblem.Invalid)

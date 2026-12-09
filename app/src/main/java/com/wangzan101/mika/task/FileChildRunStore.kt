@@ -25,19 +25,20 @@ class FileChildRunStore(
     }
 
     @Synchronized override fun save(record: ChildRecord) {
-        records[record.id] = record
+        // 先写盘再改内存(和运行账本、送达账本一样):写失败时内存仍和盘上一致
+        val next = LinkedHashMap(records).apply { put(record.id, record) }
         // 进行中的不能丢；已结束的只留最近的，账本才不会随使用无限增长
-        val retained = retainRecent(records, maxEnded, listOf(record.id)) { it.phase != ChildPhase.Running }
+        val retained = retainRecent(next, maxEnded, listOf(record.id)) { it.phase != ChildPhase.Running }
+        persist(retained.values.toList())
         records.clear()
         records.putAll(retained)
-        persist()
     }
     @Synchronized override fun get(id: String) = records[id]
     @Synchronized override fun all() = records.values.toList()
 
-    private fun persist() {
+    private fun persist(all: List<ChildRecord> = records.values.toList()) {
         file.parentFile?.mkdirs()
-        val ok = AtomicFiles.write(file, Json.encodeToString(records.values.toList()), durable = true, move = AtomicFiles.Move.Rename)
+        val ok = AtomicFiles.write(file, Json.encodeToString(all), durable = true, move = AtomicFiles.Move.Rename)
         check(ok) { "child run store rename failed" }
     }
 }

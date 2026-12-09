@@ -45,4 +45,11 @@
     <string name="workflow_busy">Tugas beberapa langkah lain sedang berjalan. Jeda dahulu.</string>
     <string name="workflow_read_failed">Tugas tersimpan tidak dapat dibaca. Coba lagi.</string>
     <string name="workflow_result_save_failed">Progres gagal disimpan. Langkah berikutnya belum dimulai. Coba simpan lagi.</string>
+    <string name="workflow_empty_title">Belum ada tugas beberapa langkah</string>
+    <string name="workflow_empty_body">Gabungkan %1$d–%2$d langkah menjadi tugas yang dapat digunakan ulang. Mika menjalankannya berurutan dan meneruskan setiap hasil ke langkah berikutnya.</string>
+    <string name="workflow_saved_section">Tugas tersimpan</string>
+    <string name="workflow_no_templates_note">Belum ada templat tugas tersimpan. Riwayat eksekusi sebelumnya tetap ada di bawah.</string>
+    <string name="workflow_delete_record_action">Hapus catatan</string>
+    <string name="workflow_delete_template_body">Tindakan ini menghapus templat tugas tersimpan. Catatan eksekusi yang ada tidak akan terpengaruh.</string>
+    <string name="workflow_delete_record_body">Tindakan ini menghapus catatan tersimpan beserta hasil setiap langkahnya secara permanen.</string>
 </resources>

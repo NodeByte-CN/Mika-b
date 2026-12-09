@@ -91,4 +91,13 @@ class RelaySectionTest {
         compose.onNodeWithText("未能完成，请检查网关地址、网络和配对码。解除配对失败时，远程访问已关闭；请重试或在网关撤销这台手机。").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("网关拒绝了该配对码：可能填错、已过期或已被使用。请在网关重新生成配对码后再试。").assertDoesNotExist()
     }
+
+    /** 网关限流:只提示等一分钟,不说配对码被拒,也不让人去查地址、网络和配对码。 */
+    @Test fun rateLimitedPairingAsksToWaitInstead() {
+        page()
+        compose.runOnIdle { failure.value = RelayFailure.PairingRateLimited }
+        compose.onNodeWithText("网关收到的配对请求太多，拒绝了这一次。请等一分钟后再试。").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("网关拒绝了该配对码：可能填错、已过期或已被使用。请在网关重新生成配对码后再试。").assertDoesNotExist()
+        compose.onNodeWithText("未能完成，请检查网关地址、网络和配对码。解除配对失败时，远程访问已关闭；请重试或在网关撤销这台手机。").assertDoesNotExist()
+    }
 }

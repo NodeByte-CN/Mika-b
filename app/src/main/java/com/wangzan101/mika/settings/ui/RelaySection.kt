@@ -123,8 +123,11 @@ internal fun RelayControls(config: RelayConfig, state: RelayState, busy: Boolean
         FooterNote(stringResource(if (mcp) R.string.relay_client_help else R.string.relay_cli_help))
     }
     FooterNote(stringResource(R.string.relay_intro))
-    if (failure != null) FooterNote(stringResource(
-        if (failure == RelayFailure.PairingRejected) R.string.relay_pair_rejected else R.string.relay_failed))
+    if (failure != null) FooterNote(stringResource(when (failure) {
+        RelayFailure.PairingRejected -> R.string.relay_pair_rejected
+        RelayFailure.PairingRateLimited -> R.string.relay_pair_rate_limited
+        RelayFailure.Generic -> R.string.relay_failed
+    }))
     if (confirm) MikaDialog(onDismissRequest = { confirm = false },
         title = { Text(stringResource(R.string.relay_unpair)) }, text = { Text(stringResource(R.string.relay_unpair_body)) },
         confirmButton = { TextButton({ confirm = false; onUnpair() }) { Text(stringResource(R.string.relay_unpair)) } },

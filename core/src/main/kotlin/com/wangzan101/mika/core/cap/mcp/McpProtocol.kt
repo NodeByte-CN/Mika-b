@@ -73,11 +73,16 @@ internal class McpAttachments {
     }
 }
 
-internal fun mcpAttachmentKind(mime: String?): String = when {
-    mime == null -> "file"
-    mime.startsWith("image/") -> "image"
-    mime.startsWith("audio/") -> "audio"
-    else -> "file"
+/** MIME 的类型部分(去掉 `; charset=…` 这类参数、去空白、转小写),和落盘时的扩展名解析同一个口径。 */
+internal fun mcpMediaType(mime: String): String = mime.substringBefore(';').trim().lowercase()
+
+internal fun mcpAttachmentKind(mime: String?): String {
+    val type = mime?.let(::mcpMediaType) ?: return "file"
+    return when {
+        type.startsWith("image/") -> "image"
+        type.startsWith("audio/") -> "audio"
+        else -> "file"
+    }
 }
 
 /** resources/read 的 contents[];blob 变成附件。 */

@@ -5,15 +5,20 @@ import com.wangzan101.mika.core.device.adb.AdbKeyUnreadableException
 import com.wangzan101.mika.core.device.adb.AdbPairingException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -21,13 +26,19 @@ import org.junit.Test
 
 class BuiltinShellEngineTest {
     private val helper = MutableStateFlow<Any?>(null)
+    private var paused = false
 
     private inner class FakePlatform : BuiltinShellPlatform {
         var pairedFlag = false
         var wireless: Boolean? = true
         var wifi = true
-        var pairingPort: Int? = 37000
+        var pairingPorts = listOf(37000)
+        val pairingSearches = mutableListOf<Long>()
+        var discoverPairing: suspend (Long) -> List<Int> = { timeoutMs ->
+            pairingPorts.ifEmpty { delay(timeoutMs); emptyList() }
+        }
         var pairError: AdbPairingException.Reason? = null
+        val pairErrors = mutableMapOf<Int, AdbPairingException.Reason>()
         /** 每次起助手的结果:null = 成功并交接,其余抛对应异常;用完后一直成功。 */
         val launchResults = ArrayDeque<AdbConnectionException.Reason?>()
         var deliverOnLaunch = true
@@ -38,11 +49,13 @@ class BuiltinShellEngineTest {
         override fun setPaired(paired: Boolean) { pairedFlag = paired; calls += "paired=$paired" }
         override fun wirelessDebugging() = wireless
         override fun wifiConnected() = wifi
-        /** 配对窗口没开([pairingPort] 为 null)时找满时限才说没找到。 */
-        override suspend fun findPairingPort(timeoutMs: Long) = pairingPort ?: run { delay(timeoutMs); null }
+        override suspend fun findPairingPorts(timeoutMs: Long): List<Int> {
+            pairingSearches += timeoutMs
+            return discoverPairing(timeoutMs)
+        }
         override fun pair(port: Int, code: String) {
             calls += "pair $port $code"
-            pairError?.let { throw AdbPairingException(it, "x") }
+            (pairErrors[port] ?: pairError)?.let { throw AdbPairingException(it, "x") }
         }
         override suspend fun launchHelper() {
             calls += "launch"
@@ -125,7 +138,7 @@ class BuiltinShellEngineTest {
             // 不用 backgroundScope:advanceUntilIdle 不等后台任务,看门狗的重试会被跳过
             platform, helper, CoroutineScope(SupervisorJob() + StandardTestDispatcher(testScheduler)),
             StandardTestDispatcher(testScheduler), backoff,
-            graceMs = 3_000, handoffTimeoutMs = 10_000, autoOn = autoOn,
+            graceMs = 3_000, handoffTimeoutMs = 10_000, autoOn = autoOn, pausedFlag = { paused },
         )
 
     /** 替用户打开无线调试:写的是假平台的开关;[revert] 为 true 时像不允许的 Wi-Fi 那样,写完马上被系统拨回。 */
@@ -190,9 +203,187 @@ class BuiltinShellEngineTest {
         e.startPairing("123456", 40000)
         assertEquals(BuiltinShellStatus.Failed(BuiltinShellFailure.WrongCode), e.status.value)
         assertEquals(false, platform.pairedFlag)
-        platform.pairingPort = null
+        platform.pairingPorts = emptyList()
+        platform.pairErrors[40000] = AdbPairingException.Reason.CONNECT_FAILED
         e.startPairing("123456", null)
         assertEquals(BuiltinShellStatus.Failed(BuiltinShellFailure.PairingWindowClosed), e.status.value)
+    }
+
+    @Test
+    fun pairingTriesOtherPortsFromTheSameDiscovery() = runTest {
+        val e = engine()
+        platform.pairingPorts = listOf(37000, 38000)
+        platform.pairErrors[37000] = AdbPairingException.Reason.CONNECT_FAILED
+        e.startDiscovery()
+        runCurrent()
+        e.startPairing("123456", 37000)
+
+        assertEquals(listOf(600_000L), platform.pairingSearches)
+        assertEquals(listOf("pair 37000 123456", "pair 38000 123456", "paired=true", "launch"), platform.calls)
+        assertEquals(PairingDiscovery.Idle, e.pairingDiscovery.value)
+        assertEquals(BuiltinShellStatus.Running, e.status.value)
+    }
+
+    @Test
+    fun staleCachedAndSuppliedPortsTriggerFreshDiscovery() = runTest {
+        val e = engine()
+        platform.pairErrors[36000] = AdbPairingException.Reason.CONNECT_FAILED
+        platform.pairErrors[37000] = AdbPairingException.Reason.CONNECT_FAILED
+        e.startDiscovery()
+        runCurrent()
+        platform.pairingPorts = listOf(36000, 37000, 38000)
+        e.startPairing("123456", 36000)
+
+        assertEquals(listOf(600_000L, 5_000L), platform.pairingSearches)
+        assertEquals(listOf("pair 36000 123456", "pair 37000 123456", "pair 38000 123456", "paired=true", "launch"), platform.calls)
+        assertEquals(BuiltinShellStatus.Running, e.status.value)
+    }
+
+    @Test
+    fun wrongCodeKeepsOnlyTheRespondingPortWithoutTryingAnother() = runTest {
+        val e = engine()
+        platform.pairingPorts = listOf(37000, 38000, 39000)
+        platform.pairErrors[37000] = AdbPairingException.Reason.CONNECT_FAILED
+        platform.pairErrors[38000] = AdbPairingException.Reason.WRONG_CODE
+        e.startPairing("123456", null)
+
+        assertEquals(listOf(5_000L), platform.pairingSearches)
+        assertEquals(listOf("pair 37000 123456", "pair 38000 123456"), platform.calls)
+        assertEquals(BuiltinShellStatus.Failed(BuiltinShellFailure.WrongCode), e.status.value)
+        assertEquals(PairingDiscovery.Found(38000), e.pairingDiscovery.value)
+        assertFalse(platform.pairedFlag)
+    }
+
+    /**
+     * 填错码后关掉配对框再重开(端口换了):回到配对这一步时照常重新找。找到之前留着刚应答过的端口(通知里的输入框不消失),
+     * 找到新端口就换掉它,下一次提交直接用新端口,不先在旧端口上白等。
+     */
+    @Test
+    fun afterAWrongCodeReturningToPairingFindsTheReopenedDialogsPort() = runTest {
+        val e = engine()
+        platform.pairingPorts = listOf(38000)
+        platform.pairErrors[38000] = AdbPairingException.Reason.WRONG_CODE
+        e.startPairing("111111", null)
+        assertEquals(PairingDiscovery.Found(38000), e.pairingDiscovery.value)
+
+        val reopened = CompletableDeferred<List<Int>>()
+        platform.discoverPairing = { reopened.await() }
+        e.startDiscovery()
+        runCurrent()
+        assertEquals(PairingDiscovery.Found(38000), e.pairingDiscovery.value)
+        reopened.complete(listOf(40000))
+        runCurrent()
+        assertEquals(PairingDiscovery.Found(40000), e.pairingDiscovery.value)
+
+        e.startPairing("222222", null)
+        assertEquals(listOf("pair 38000 111111", "pair 40000 222222", "paired=true", "launch"), platform.calls)
+        assertEquals(BuiltinShellStatus.Running, e.status.value)
+    }
+
+    @Test
+    fun nonLocalRejectionDoesNotTryAnotherPortOrDiscover() = runTest {
+        val e = engine()
+        platform.pairingPorts = listOf(37000, 38000)
+        platform.pairErrors[36000] = AdbPairingException.Reason.NOT_LOCAL
+        e.startDiscovery()
+        runCurrent()
+        e.startPairing("123456", 36000)
+
+        assertEquals(listOf(600_000L), platform.pairingSearches)
+        assertEquals(listOf("pair 36000 123456"), platform.calls)
+        assertEquals(BuiltinShellStatus.Failed(BuiltinShellFailure.NotLocal), e.status.value)
+        assertEquals(PairingDiscovery.Idle, e.pairingDiscovery.value)
+    }
+
+    @Test
+    fun failedPairingClearsStaleDiscoveryBeforeTheNextSubmission() = runTest {
+        val e = engine()
+        platform.pairErrors[37000] = AdbPairingException.Reason.CONNECT_FAILED
+        e.startDiscovery()
+        runCurrent()
+        e.startPairing("123456")
+
+        assertEquals(BuiltinShellStatus.Failed(BuiltinShellFailure.PairingWindowClosed), e.status.value)
+        assertEquals(PairingDiscovery.Idle, e.pairingDiscovery.value)
+        assertFalse(platform.pairedFlag)
+
+        platform.pairingPorts = listOf(38000)
+        e.startDiscovery()
+        runCurrent()
+        assertEquals(PairingDiscovery.Found(38000), e.pairingDiscovery.value)
+        e.startPairing("654321")
+        assertEquals(listOf(600_000L, 5_000L, 600_000L), platform.pairingSearches)
+        assertEquals(listOf("pair 37000 123456", "pair 38000 654321", "paired=true", "launch"), platform.calls)
+        assertEquals(BuiltinShellStatus.Running, e.status.value)
+    }
+
+    @Test
+    fun pairingWaitsForBackgroundDiscoveryCleanup() = runTest {
+        val e = engine()
+        val cleaningUp = CompletableDeferred<Unit>()
+        val cleanedUp = CompletableDeferred<Unit>()
+        platform.discoverPairing = { timeoutMs ->
+            if (timeoutMs == 5_000L) {
+                assertTrue(cleanedUp.isCompleted)
+                listOf(38000)
+            } else {
+                try {
+                    awaitCancellation()
+                } finally {
+                    withContext(NonCancellable) {
+                        cleaningUp.complete(Unit)
+                        cleanedUp.await()
+                    }
+                }
+            }
+        }
+        e.startDiscovery()
+        runCurrent()
+        val pair = launch { e.startPairing("123456") }
+        cleaningUp.await()
+        e.startDiscovery()
+        assertEquals(listOf(600_000L), platform.pairingSearches)
+        cleanedUp.complete(Unit)
+        pair.join()
+
+        assertEquals(listOf(600_000L, 5_000L), platform.pairingSearches)
+        assertEquals(listOf("pair 38000 123456", "paired=true", "launch"), platform.calls)
+        assertEquals(PairingDiscovery.Idle, e.pairingDiscovery.value)
+    }
+
+    @Test
+    fun cancellationDuringRediscoveryRestoresThePairingStatus() = runTest {
+        val e = engine()
+        val searching = CompletableDeferred<Unit>()
+        platform.pairErrors[37000] = AdbPairingException.Reason.CONNECT_FAILED
+        platform.discoverPairing = {
+            searching.complete(Unit)
+            awaitCancellation()
+        }
+        val pair = launch { e.startPairing("123456", 37000) }
+        searching.await()
+        pair.cancelAndJoin()
+
+        assertEquals(listOf("pair 37000 123456"), platform.calls)
+        assertEquals(PairingDiscovery.Idle, e.pairingDiscovery.value)
+        assertEquals(BuiltinShellStatus.NotPaired, e.status.value)
+    }
+
+    @Test
+    fun pausingDuringRediscoveryStopsPairingBeforeTheNextPort() = runTest {
+        val e = engine()
+        platform.pairErrors[37000] = AdbPairingException.Reason.CONNECT_FAILED
+        platform.discoverPairing = {
+            paused = true
+            e.pauseChanged()
+            listOf(38000)
+        }
+        e.startPairing("123456", 37000)
+
+        assertEquals(listOf("pair 37000 123456", "stop"), platform.calls)
+        assertEquals(PairingDiscovery.Idle, e.pairingDiscovery.value)
+        assertEquals(BuiltinShellStatus.Paused, e.status.value)
+        assertFalse(platform.pairedFlag)
     }
 
     /** 诊断信息用的最近一次出错:异常类别、原因和说明;连上后清空。 */
@@ -691,7 +882,7 @@ class BuiltinShellEngineTest {
     @Test
     fun startingDiscoveryAgainRestartsTheSearchTime() = runTest {
         val e = engine()
-        platform.pairingPort = null
+        platform.pairingPorts = emptyList()
         e.startDiscovery()
         advanceTimeBy(9 * 60_000L)
         e.startDiscovery()

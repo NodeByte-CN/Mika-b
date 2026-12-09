@@ -52,6 +52,7 @@ class WorkflowsDeviceTest {
     }
     @Test fun createEditExecutePauseContinueAndReuse() {
         show()
+        compose.onNodeWithTag("workflow-empty").assertIsDisplayed()
         compose.onNodeWithTag("workflow-new").performClick()
         compose.onNodeWithTag("workflow-title").performTextReplacement("日语资料整理")
         compose.onNodeWithTag("workflow-step-title-0").performTextReplacement("找学习资料")
@@ -120,5 +121,34 @@ class WorkflowsDeviceTest {
         assertNotEquals(second.attemptId, dispatched.last().attemptId)
         assertEquals(2, store.data.value.runs.single().attempts.last().size)
         assertEquals(id, store.data.value.runs.single().id)
+    }
+    @Test fun editorReordersAndRemovesStepsAndDeleteNeedsConfirming() {
+        show()
+        compose.onNodeWithTag("workflow-new").performClick()
+        compose.onNodeWithTag("workflow-title").performTextReplacement("周报整理")
+        compose.onNodeWithTag("workflow-step-title-0").performTextReplacement("收集记录")
+        compose.onNodeWithTag("workflow-step-instruction-0").performTextReplacement("读取本周工作要点")
+        compose.onNodeWithTag("workflow-step-title-1").performScrollTo().performTextReplacement("汇总初稿")
+        compose.onNodeWithTag("workflow-step-instruction-1").performScrollTo().performTextReplacement("生成周报草稿")
+        compose.onNodeWithTag("workflow-add-step").performScrollTo().performClick()
+        compose.onNodeWithTag("workflow-step-title-2").performScrollTo().performTextReplacement("润色输出")
+        compose.onNodeWithTag("workflow-step-instruction-2").performScrollTo().performTextReplacement("检查错别字并输出")
+        compose.onNodeWithTag("workflow-step-down-0").performScrollTo().performClick()
+        compose.onNodeWithTag("workflow-step-title-0").performScrollTo().assertTextContains("汇总初稿")
+        compose.onNodeWithTag("workflow-step-title-1").performScrollTo().assertTextContains("收集记录")
+        compose.onNodeWithTag("workflow-step-delete-2").performScrollTo().performClick()
+        compose.onNodeWithTag("workflow-step-title-2").assertDoesNotExist()
+        compose.onNodeWithTag("workflow-step-delete-0").performScrollTo().assertIsNotEnabled()
+        compose.onNodeWithTag("workflow-save").performScrollTo().performClick()
+        compose.waitUntil(5_000) { store.data.value.templates.size == 1 }
+        assertEquals(listOf("汇总初稿", "收集记录"), store.data.value.templates.single().steps.map { it.title })
+        compose.onNodeWithTag("workflow-delete-template").performScrollTo().performClick()
+        compose.onNodeWithText("取消").performClick()
+        assertEquals(1, store.data.value.templates.size)
+        compose.onNodeWithTag("workflow-delete-template").performScrollTo().performClick()
+        compose.onNodeWithTag("workflow-delete-confirm").performClick()
+        compose.waitUntil(5_000) { store.data.value.templates.isEmpty() }
+        // 删掉的是正在看的这条:回到列表后不该还停在它的详情页上
+        compose.onNodeWithTag("workflow-empty").assertIsDisplayed()
     }
 }

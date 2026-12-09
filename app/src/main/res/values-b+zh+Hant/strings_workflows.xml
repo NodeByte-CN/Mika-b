@@ -45,4 +45,11 @@
     <string name="workflow_busy">另一個流程正在執行，請先暫停它。</string>
     <string name="workflow_read_failed">無法讀取已存任務，請重試。</string>
     <string name="workflow_result_save_failed">進度無法儲存，後續步驟尚未開始。請重試儲存後繼續。</string>
+    <string name="workflow_empty_title">還沒有流程</string>
+    <string name="workflow_empty_body">把 %1$d–%2$d 個步驟組合成可重複執行的流程，Mika 會按順序完成，並將每一步結果交給下一步。</string>
+    <string name="workflow_saved_section">已儲存的流程</string>
+    <string name="workflow_no_templates_note">暫無已儲存的任務範本，之前的執行紀錄仍保留在下方。</string>
+    <string name="workflow_delete_record_action">刪除執行紀錄</string>
+    <string name="workflow_delete_template_body">將刪除這個已儲存的任務範本，已有的執行紀錄不受影響。</string>
+    <string name="workflow_delete_record_body">將永久刪除這條執行紀錄及其各步驟結果。</string>
 </resources>

@@ -244,7 +244,8 @@ class TaskService : Service() {
             }
             ACTION_START_CHANNEL -> {
                 val peer = ChannelPeer(intent.getStringExtra(EXTRA_CHANNEL_ID).orEmpty(),
-                    intent.getStringExtra(EXTRA_PEER_ID).orEmpty(), intent.getStringExtra(EXTRA_CONVERSATION).orEmpty())
+                    intent.getStringExtra(EXTRA_PEER_ID).orEmpty(), intent.getStringExtra(EXTRA_CONVERSATION).orEmpty(),
+                    intent.getStringExtra(EXTRA_PEER_GROUP))
                 begin(intent.getStringExtra(EXTRA_GOAL).orEmpty(), peer.threadId,
                     provenance = RunProvenance(RunOrigin.Channel, Attendance.Reachable),
                     channelPeer = peer, channelMessageId = intent.getStringExtra(EXTRA_CHANNEL_MESSAGE_ID))
@@ -267,9 +268,14 @@ class TaskService : Service() {
                 if (!text.isNullOrBlank()) run?.answer(text.trim(), ::answerTooLate)
             }
             ACTION_CLOSE_KEPT_PAGE -> keeper.close(KeptPageClose.User)
-            ACTION_APPROVE, ACTION_DECLINE -> {
+            ACTION_APPROVE, ACTION_APPROVE_TASK, ACTION_DECLINE -> {
                 val key = if (intent.hasExtra(ConfirmationNotifier.EXTRA_REQUEST)) intent.getIntExtra(ConfirmationNotifier.EXTRA_REQUEST, 0) else null
-                run?.confirm(if (intent.action == ACTION_APPROVE) ConfirmChoice.Once else ConfirmChoice.Deny, key)
+                val choice = when (intent.action) {
+                    ACTION_APPROVE -> ConfirmChoice.Once
+                    ACTION_APPROVE_TASK -> ConfirmChoice.Task
+                    else -> ConfirmChoice.Deny
+                }
+                run?.confirm(choice, key)
             }
         }
         if (workflowStarts.get() == 0 && !taskState._busy.value && keeper.page.value == null) stopSelf(startId)
@@ -392,6 +398,8 @@ class TaskService : Service() {
         const val EXTRA_WAIT_KEY = "com.wangzan101.mika.task.WAIT_KEY"
         const val ACTION_ANSWER = "com.wangzan101.mika.task.ANSWER"
         const val ACTION_APPROVE = "com.wangzan101.mika.task.APPROVE"
+        /** 这次任务内同类都同意(只有能这样选的确认才有这个按钮,见 [TaskState.WaitingConfirmation.taskWide])。 */
+        const val ACTION_APPROVE_TASK = "com.wangzan101.mika.task.APPROVE_TASK"
         /** 关掉任务结束后留在后台的那一页(通知上的按钮)。 */
         const val ACTION_CLOSE_KEPT_PAGE = "com.wangzan101.mika.task.CLOSE_KEPT_PAGE"
         const val ACTION_DECLINE = "com.wangzan101.mika.task.DECLINE"
@@ -414,6 +422,8 @@ class TaskService : Service() {
         internal const val EXTRA_ATTENDANCE = "attendance"
         internal const val EXTRA_CHANNEL_ID = "channel_id"
         internal const val EXTRA_PEER_ID = "peer_id"
+        /** 群里那一轮的群 id(见 ChannelPeer.group);私聊不带。 */
+        internal const val EXTRA_PEER_GROUP = "peer_group"
         internal const val EXTRA_TRIGGER_CHANNEL_THREAD = "trigger_channel_thread"
         internal const val EXTRA_CHANNEL_MESSAGE_ID = "channel_message_id"
         internal const val EXTRA_ANSWER = "answer"
@@ -557,6 +567,7 @@ class TaskService : Service() {
                         // 条件检查那一轮不带渠道:只读检查,不该往渠道发;动作那一轮才发回建计划的渠道
                         if (channelPeer != null && !checking) putExtra(EXTRA_CHANNEL_ID, channelPeer.channelId)
                             .putExtra(EXTRA_PEER_ID, channelPeer.peerId).putExtra(EXTRA_TRIGGER_CHANNEL_THREAD, channelPeer.threadId)
+                            .putExtra(EXTRA_PEER_GROUP, channelPeer.group)
                     })
             } catch (e: Exception) {
                 TriggerHandoffWake.release()
@@ -569,7 +580,7 @@ class TaskService : Service() {
             if (FeatureFlags.get(context).quitRequested()) return
             context.startForegroundService(Intent(context, TaskService::class.java).setAction(ACTION_START_CHANNEL)
                 .putExtra(EXTRA_GOAL, PageValues.plain(goal)).putExtra(EXTRA_CONVERSATION, peer.threadId)
-                .putExtra(EXTRA_CHANNEL_ID, peer.channelId).putExtra(EXTRA_PEER_ID, peer.peerId)
+                .putExtra(EXTRA_CHANNEL_ID, peer.channelId).putExtra(EXTRA_PEER_ID, peer.peerId).putExtra(EXTRA_PEER_GROUP, peer.group)
                 .putExtra(EXTRA_CHANNEL_MESSAGE_ID, messageId))
         }
 
@@ -647,6 +658,9 @@ class TaskService : Service() {
 
         /** 同意编号为 [key] 的那次申报([ConfirmationNotifier.requestKey]);已经换成别的申报时不算数。 */
         fun approve(context: Context, key: Int, runKey: String? = null) = confirm(context, ACTION_APPROVE, key, runKey)
+
+        /** 同意编号为 [key] 的那次申报,并且这次任务内同类的不再问。 */
+        fun approveForTask(context: Context, key: Int, runKey: String? = null) = confirm(context, ACTION_APPROVE_TASK, key, runKey)
 
         /** 不同意:Agent 不再尝试这个操作,汇报现状后结束。 */
         fun decline(context: Context, key: Int, runKey: String? = null) = confirm(context, ACTION_DECLINE, key, runKey)

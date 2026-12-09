@@ -57,6 +57,12 @@ internal fun callSetupMissing(
     }
 }
 
+/** 后台设置卡片脚注:非启动中且存在受阻原因时把它拼在锁屏说明前面。 */
+internal fun callBackgroundStandbyNote(state: CallRuntimeState, lockScreenNote: String): String = listOfNotNull(
+    state.backgroundStandbyBlockedReason?.takeIf { !state.backgroundStandbyStarting }?.display(),
+    lockScreenNote,
+).joinToString("\n")
+
 private fun CallSetupStep.icon() = when (this) {
     CallSetupStep.Voice -> MikaIcons.Mic
     CallSetupStep.Phone -> MikaIcons.Phone
@@ -165,10 +171,7 @@ internal fun CallChecklistPage(
         }
         if (config.enabled) {
             GroupLabel(stringResource(R.string.calls_background_settings))
-            val bgNote = listOfNotNull(
-                state.backgroundStandbyBlockedReason?.takeIf { !state.backgroundStandbyStarting },
-                stringResource(R.string.calls_background_lock_screen_note),
-            ).joinToString("\n")
+            val bgNote = callBackgroundStandbyNote(state, stringResource(R.string.calls_background_lock_screen_note))
             GroupCard(note = bgNote) {
                 if (config.autoAnswer) CallBackgroundStandbyRow(config, state, canStartStandby, onStartStandby)
                 CallBatterySettingsRow(device, canConfigure)

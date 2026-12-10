@@ -165,7 +165,7 @@ AI 电话能力在 `core/calls/`(§19([calls.md](calls.md)))。
 - **工具**(`core/cap/phone/`、`core/screen/uistate/tools/`):
   - 基本:`phone_observe`、`phone_list_elements`、`phone_tap`、`phone_type_text`、`phone_clear_text`、`phone_scroll`、`phone_swipe`、`phone_back`、`phone_press_key`、`phone_launch_app`、`phone_share_text`、`phone_open_link`、`phone_list_apps`、`phone_screenshot`、`phone_diagnose`。
     默认的纵向 `phone_scroll` 优先用可滚动控件,找不到才退回手势。
-    `phone_tap` / `web_tap` 带 `holdMs`(500–5000 毫秒)时长按:手机端控件声明了原生长按动作就发 `ACTION_LONG_CLICK`(不看时长),没有就在控件中心原地按住 `holdMs` 再抬手;网页端在落点按下不动到点抬起。
+    `phone_tap` / `web_tap` 带 `holdMs`(500–5000 毫秒)时长按:手机端控件声明了原生长按动作就发 `ACTION_LONG_CLICK`(不看时长),动作返回成功但画面没动时再原地按住一次(有的 App 自己认按住手势),没有原生长按动作就在控件中心原地按住 `holdMs` 再抬手;只能长按的控件(按住才出菜单的列表行)读屏时也给编号;网页端在落点按下不动到点抬起。
     网页长按等待期间被取消时补发一笔取消触摸,不把页面留在按下态。
   - 查询与复合:`phone_query`(在完整控件树里按文字、资源 ID、控件类型查找,只读文字)、`phone_run`(一串有序命令,每步在当前页面重新定位,可按文字条件决定是否继续;目标缺失、无法区分、切到别的 App 时停下交回模型)、`phone_collect`(逐屏读长列表或聊天并按重叠合并)、`phone_find`(滚动找目标)、`phone_extract`(可见文字、列表行、表单字段;密码不返回值)、`phone_dialog`(读弹窗,只有给出唯一按钮文字时才点)、`phone_wait`、`phone_event`(等待或收集窗口、内容、通知事件)、`phone_gesture`(单指路径或双指)、`phone_set_wheel`(把滚轮转到一个值,见下)。
   - 系统动作:`phone_set_alarm`、`phone_set_timer`、`phone_show_alarms`、`phone_add_calendar_event`(见下)。
@@ -226,6 +226,7 @@ AI 电话能力在 `core/calls/`(§19([calls.md](calls.md)))。
 - WebView 渲染在 App 自建的私有虚拟显示上(`app/cap/web/WebHost.kt`),不占手机屏幕,也不需要内置助手;默认用桌面版页面(`app/cap/web/cdp/DesktopProfile.kt`),可按网站记住桌面版或手机版(`web_site_mode`)。
   用户在 Mika 里选定了界面语言(不是跟随系统)时,网页按这种语言请求(`app/cap/web/cdp/PageLanguage.kt`):经 `Emulation.setUserAgentOverride` 的 acceptLanguage 换 Accept-Language 和 navigator.language(s)(如 English → `en-US,en`),桌面版加在桌面身份上,手机版照搬 WebView 默认的 UA 与 UA-CH、只换语言;第一页在会话设好之前就发出去了的,设好后重新加载一次,中途换了语言的标签在下一次主文档加载前换过来;跟随系统时不覆盖,发系统给的那串。
 - 通过 WebView 的 DevTools 协议操作页面(`app/cap/web/cdp/WebDevtools.kt`),点击和输入是真实输入事件;连不上时退回注入的页面脚本。从不打开 Runtime 这一组(`Runtime.enable`):开着它时页面察觉得到挂着调试器,真机上有的网站因此一直重载;读脚本和页面脚本只用隔离世界和求值(页面脚本的 mika 调用经世界里的发件箱、由一直挂着的取件求值交回,不用要开 Runtime 的绑定),世界没了靠主框架换了文档(`Page.frameNavigated`)和求值报上下文不在来认。
+- 读屏交给模型的网页元素带状态(`ScreenJson`:手机的状态位在窗口树里,没有窗口树的快照写在元素上):`states`(checked、selected、expanded、pressed、disabled,页面脚本按原生属性和 aria 读,融合时并上无障碍树的)、`editable`、`scrollable`、`focused`、`secret`;链接带 `href`(只收 http(s),和当前页同一来源的只写路径)。
 - 读屏脚本(`app/src/main/assets/web/page.js`)的元素树里,密码框,以及 autocomplete 标着银行卡号、安全码、有效期、一次性验证码的文字输入框和 textarea,只报填了几位,不带值;这种 textarea 里的字也不进读页和摘要的正文。打字后的核对照旧在 App 里读值比对,不交给模型。
 - 标签页池:每个任务最多 4 个,全局最多 8 个(`app/cap/web/WebTabPool.kt`、`TabBudget.kt`)。页面要跳到外部 App 的链接不跳。
 - 下载落到当前对话工作区的 `downloads/`,不打开不安装;上传只交工作区里的文件(`WebDownloads.kt`、`UploadStaging.kt`)。
@@ -246,16 +247,18 @@ AI 电话能力在 `core/calls/`(§19([calls.md](calls.md)))。
   都没有时名字取可注册域名去掉后缀(shop.example.com → example),方块是按主机名固定选的底色加第一个字。
   **网页**:顶上是关闭(回起始页)、地址栏(平时是锁和网站名,搜索页是搜的词,电脑版时带「电脑版」小标签;点了展开成完整网址可改,「取消」收回)、刷新 / 停止和 2dp 进度条;下面是后退 / 前进 / 起始页 / 分享(系统分享面板,网址加标题)/ 更多。
   「更多」面板:网站(图标、名字、主机名)、刷新、复制链接、在其他浏览器里打开、加入常用网站 / 从常用移除、换成电脑版 / 换回手机版(这个网站下次也这样)。
-  系统返回键先在网页里后退,退不了时开着弹窗就关掉弹窗,否则关掉当前标签;没有标签时回到起始页,起始页上(整理、输入中先退出它们)再按回到进来的地方。
-  **多标签**:`openTabs` 保存打开的普通标签,标签面板可切换、关闭、新建(新标签先显示起始页);弹窗仍是临时的一层、不占标签;切换离开借给任务的标签时交给任务接着用。
+  系统返回键先在网页里后退,退不了时这一页是页面弹出的窗口、打开它的那一页还开着,就关掉它回到那一页,否则离开浏览器页、标签留着(起始页上的空标签、从 App 里别处的链接打开的那一页先关掉再离开);起始页上整理、输入中先退出它们。起始页顶栏的返回箭头和系统返回键同一走法。
+  **多标签**:`openTabs` 保存打开的标签,页面弹出的窗口也在里面,标签面板可切换、关闭、新建(新标签先显示起始页);切换离开借给任务的标签时交给任务接着用。
   起始页顶栏和网页「更多」里都能打开标签页、历史记录、清除浏览数据;网页「更多」里还有页内查找(用 `findAllAsync/findNext`,显示第几处/共几处)。
   清除浏览数据可分别清历史、Cookie 和网站数据(会退出所有网站,包括 Mika 办事时用的)与缓存。
   视频全屏(`onShowCustomView`)用全屏对话框盖住整屏,隐藏系统栏,退出时恢复。
   地址栏和搜索框的输入由 `AddressInput` 判断:带 `://` 的原样打开,localhost、IP 补 http://,像域名的补 https://,其余用当前选的搜索引擎(内置 `SearchEngine`:必应、Google、DuckDuckGo、百度;也可加自定义的 `CustomSearchEngine`,网址模板里用 %s 代表搜索词;选择和自定义引擎都记在 `browser_search_engines.json`);打开前过 `WebUrlPolicy.checkNavigable`,打不开的给一句提示。
   页面加载完停一会儿用 `LoginProbe` 看登录状态:登记表里有的网站按看到的记上或去掉,没有的看出已登录才记上。
-  页面弹框(alert / confirm / prompt / 离开确认)在这里弹给用户回答;开新窗口(用户点出来的,只开一层)盖在当前页上显示,当前页留着:「用第三方账号登录」这类弹窗登录完要把结果交回打开它的页面;弹窗关掉自己时回到当前页;跳 App 的链接不跳、给一句提示;下载交给系统下载(`DownloadManager`,文件存系统「下载」目录,带上标签的 UA 和 Cookie),起始页顶栏和「更多」里的「下载」打开下载面板,问系统要列表,可取消、打开、分享、删除(`blob:`、`data:` 这类网页自己生成的链接系统下载服务取不到:`data:` 由应用直接解,`blob:` 由页面读出——每个标签建好时就在文档开始注入一份只装下载部分的页面脚本(`PageScript(downloadsOnly = true)`,和 Agent 下载同一套 `readBlob` / `downloadName`,不挂读屏用的 DOM 监听);页面脚本包住 `URL.createObjectURL` 记下网址对应的 Blob,网页点完下载马上 revoke 的网址也读得到(revoke 后再留 30 秒,至多记 32 个)。
+  页面弹框(alert / confirm / prompt / 离开确认)在这里弹给用户回答;开新窗口(`target=_blank`、`window.open`,只认用户点出来的)是标签列表里紧挨着当前页的一个新标签、切过去,弹窗里还能再开;打开它的那一页留着(`openers` 记着谁开的谁):「用第三方账号登录」这类弹窗登录完要把结果交回打开它的页面;弹窗关掉自己、或关掉弹窗这个标签时回到打开它的那一页,先关掉的是打开它的那一页时弹窗留下、成了普通标签;跳 App 的链接(`intent:`、`weixin://` 这类自定义协议、`tel:`、`mailto:`、应用商店链接;页面上点的和地址栏里输的同一条路)按安卓通用的 Intent 解析(`AppLinks`):有 App 能接就问「要在「X」中打开吗?」(不止一个 App 能接时问「在其他应用中打开」,由系统让用户选),点「打开」才交给系统;没有 App 接时,`intent:` 里网站给了 `S.browser_fallback_url`(只认 http(s))就在这个标签里打开它,链接写明了包名就问要不要去应用商店,都没有就提示打不开;借给 Mika 的那一页照 Agent 的规矩不跳。`tel:10086` 这类号码协议冒号后全是数字,不当成「主机:端口」(`WebUrlPolicy`);下载交给系统下载(`DownloadManager`,文件存系统「下载」目录,带上标签的 UA 和 Cookie),起始页顶栏和「更多」里的「下载」打开下载面板,问系统要列表,可取消、打开、分享、删除(`blob:`、`data:` 这类网页自己生成的链接系统下载服务取不到:`data:` 由应用直接解,`blob:` 由页面读出——每个标签建好时就在文档开始注入一份只装下载部分的页面脚本(`PageScript(downloadsOnly = true)`,和 Agent 下载同一套 `readBlob` / `downloadName`,不挂读屏用的 DOM 监听);页面脚本包住 `URL.createObjectURL` 记下网址对应的 Blob,网页点完下载马上 revoke 的网址也读得到(revoke 后再留 30 秒,至多记 32 个)。
   内容由应用写进同一个下载目录,超过 20 MB 的给一句提示);网页要选文件、摄像头、麦克风、定位时,用户自己看的标签弹系统选择器或问用户(同意后把对应的 Android 权限授给网页),Agent 的标签照旧拒绝。
-  网页视图放在进程里,转屏时接着用,离开这一页时关掉。
+  网页视图放在进程里:转屏、离开浏览器页再回来都接着用(离开时视图摘下、等界面回话的选文件和权限请求作废),只在用户关掉标签时关;借给任务的那一页离开时交给任务(见下)。离开时留着的标签里在播的视频、音频暂停,回来后要自己再点播放。
+  从常用网站打开、Mika 叫用户去登录(`openFavorite`)时,此刻看着网页就开在新标签里,不换掉用户正在看的页。
+  清缓存(这里和设置 › 存储)经 `WebSites.clearCache`:缓存整个网页配置共用,有开着的标签用它清,没有就临时开一个看不见的标签清。
 - **在浏览器页上问 Mika**(`app/browser/ui/BrowserPageAsk.kt` 的界面和 `PageChat`,`app/browser/PageLoans.kt`、`PageConversations.kt`、`PageAskModel.kt`):网页(不是起始页)底下多一条「✦ 问问 Mika，或让它在这页做点什么…」(PageAskBar);选中网页上的文字时,文字选择菜单里多一项「问 Mika」(`PageFrame` 包一层网页内核的选择菜单回调,点了先读出选中的字再收起菜单),选中的字挂在输入框上面,随这句话带上。
   - **这句话怎么写**:最前面一段英文说明是哪一页(`core/agent/AttachedPage.kt`:`[Web page I'm viewing in Mika's browser. It is attached to this task as your current web tab.]`、Title、URL、选中的字每行以「| 」开头、`[End of page]`),空一行后是用户的原话。
     原样存进对话、交给任务,模型看到的就是这样;只有从浏览器页开始的任务带它(插话里带着新选中的字时也写成同样一段)。
@@ -315,6 +318,10 @@ AI 电话能力在 `core/calls/`(§19([calls.md](calls.md)))。
     只由 App 的任务装上(`toolDispatcher(webIdleScroll = …)`),核心默认不滚。
 - 缓存:Mika 自己打开网址(`web_navigate`、按网址读的 `web_read_page`、切换站点版本后重开,都经 `WebTab.load`)时主文档带 `Cache-Control: max-age=0`,像浏览器「刷新」一样先问服务器,没改过回 304 照用缓存,不把没写明有效期的旧副本当这一刻的页面;图片、脚本照常走缓存。按网址读的临时后台标签整页不走缓存(`LOAD_NO_CACHE`,页面脚本另拉的价格、库存也是现取的),读完就关。用户自己在浏览器里看的页照常。
 - 风控:网页障碍判定(`WebBarrier`)除了限流状态码、人机验证框架,也认字不多的风控拦截页(访问异常、环境异常、操作过于频繁、unusual traffic,或「安全提示」「Security check」这类标题加上异常、验证一类的字),判成要用户处理(access_blocked),`web_diagnose` 提示交给用户、别马上重试;`web_capture` 取回的响应顶层报信息的字段(message、msg、error…)在说被风控拦下时,结果带上 `riskControl` 和同样的提示。
+- 页面弹出的新窗口(用户手势里的 `target=_blank`、`window.open`)在任务的标签池里开新标签并切过去,和普通标签一样能去任何网站(第三方登录、支付、搜索结果的中转跳转都要跨站);页面 `window.close()` 关掉自己时关掉那个标签。网页动作前后比较本任务的标签(`TabChanges`):开了新标签、当前标签换了、页面关掉了自己、为腾位置关掉了旧标签(原因记在 `WebTabPool.closedReason`)都写进动作结果的提示,当前标签换到别的网站时 `app_switched` 按新的当前标签算。还没连过 DevTools 的标签(弹出的窗口、内存回收后重新加载的、从浏览器页借来或收下的)在读屏、切换和动作交回结果前先连上、等页面安静(`WebScreen.attachFirst`):第一次连上会为换成桌面版重新加载一次页面,不先等完,读到的编号和发出的点击就落在正在重新加载的页面上。
+- `web_upload` 真实点一下、接住页面弹出的文件选择框,所以给文件输入框本身或页面自己的「选择文件」按钮都行(常见写法把输入框藏起来,读屏里没有它);点了没弹出报 `upload_not_opened`。
+- `web_wait_for` 的 text_present / text_absent 读整页可见的字(`PageScript.readPage(whole = true)`),不只主内容区:「请稍候」遮罩、提示条常在 `main` 外面。
+- `web_scroll` 不给坐标、默认幅度的上下滚动和手机一样交给端口自己滚(`ScrollTools`,不分手机网页):网页桌面版且标签在显示时用滚轮,否则原生滑动;给了坐标、横滑或改了幅度才按手势滑。
 - 工具:`web_navigate`、`web_observe`、`web_read_page`、`web_list_elements`、`web_tap`、`web_type_text`、`web_clear_text`、`web_scroll`、`web_swipe`、`web_press_key`、`web_back`、`web_tabs`、`web_wait_for`、`web_interact`、`web_downloads`、`web_upload`、`web_capture`、`web_screenshot`、`web_diagnose`、`web_evaluate_js`、`web_script`、`web_site_mode`、`web_keep_open`,以及看图类工具。
 
 ## sandbox:Linux 沙箱
@@ -449,7 +456,7 @@ The MCP client passes each connected server's `instructions` to the model as bou
     终态和插话去向按 `RemoteTaskRecord`(`app/task/RemoteTaskRecord.kt`)自己的格式存成 JSON,不直接序列化 `TaskState` / `FailKind`:失败类别在盘上有固定的名字(`gave_up`、`interrupted` 等);读不懂的(坏数据、更新版本写的类别)不抛错,类别认不出按 `environment`,整份读不出按一个失败终态返回。
     回答的证据账本不存。
   - request_id 去重:电脑可先选一个小写 UUID 作为请求字段 request_id,它就是任务编号。Hub 在同一临界区核对原请求(原话和对话参数都要一样,不一样回 409)、写入收件记录、再发启动 Intent;任务服务只领取还没领取的编号(`claimStart`),所以并发重试、进程重建后才投递的旧 Intent 都只开跑一次。运行进度读 TaskRun,终态先落盘再向电脑返回;写盘失败时先记在内存里,查询时重写,写不上就回 503 让电脑稍后再查。
-  - 中断:打开库时(新进程)把还没终态的收件标成失败、类别 `FailKind.Interrupted`;任务服务被销毁时正在跑的远程任务也这样记。`Interrupted` 和 `Environment` 一样:打分算运行环境的事,技能试用记 unreviewed,学东西不当成做不成;给人看的原因用 `task_interrupted`(11 种语言都有)。
+  - 中断:打开库时(新进程)把还没终态的收件标成失败、类别 `FailKind.Interrupted`;任务服务被销毁时正在跑的远程任务也这样记。`Interrupted` 和 `Environment` 一样:打分算运行环境的事,技能试用记 unreviewed,学东西不当成做不成;给人看的原因用 `task_interrupted`(各语言都有)。
   - 删对话:清掉这个对话的远程内容,留下已用过的编号做占位(保留收件时间),迟到的重试回 410,不会重新执行。
   - 保留:收件时和打开库时各清一次,只清已收尾的和占位——收件超过 30 天的,以及按收件先后排在最近 1000 条之外的;没收尾的不清。清掉后同一编号再来按新请求处理,所以去重只在这个窗口里成立。升级前只在内存里的编号无法恢复。
   - 回答直接交给 `TaskRun.answer`，停止经 `TaskService` 的 `ACTION_CANCEL_MCP` 处理，排队中的任务直接移出。只有在这里登记过的远程任务可以从电脑查询和控制。新对话照常请模型起标题。
@@ -477,7 +484,7 @@ MCP 原有认证之后由 `McpDeviceTools` 调 `core/device/DeviceAccess.kt`:主
 `DeviceAccess` 每进程一份、Mutex 串行化;远程许可默认关,凭据只能手机端设置。
 `unlock(authorized)` 在取得锁后及唤醒、显示凭据页、提交凭据前复核来源授权,它只能收窄本机总开关。
 `DeviceAccessSettings` 用独立 Keystore 密钥加密原子写整个配置,仅缓存非秘密状态。
-输入前持久化失败占位,只有系统已解锁才清掉;失败/中断后必须本机重新保存凭据。
+输入前持久化失败占位,只有系统已解锁才清掉;失败/中断后必须本机重新保存凭据。例外:输入失败后助手报告按键被系统以缺权限拒绝(`KeyInjection.DENIED`,一个键都没进锁屏;有的系统关着开发者选项里的调试安全开关时会这样),凭据没被试过,撤掉这次的占位、返回 `key_inject_denied`,给用户的文案按厂商点名要开的开关(`ShellGrantHints`)。
 Android 适配只在主屏 SystemUI 的唯一、类型匹配密码框上输入,不处理 SIM PIN 或无法辨认的厂商页;输入框没声明输入类型时,同一窗口里 0–9 数字键齐全就按 PIN 页认,否则按密码页;输入框拿不到焦点时先请求聚焦、再点一下,都不行但它所在的 SystemUI 窗口是输入焦点窗口也算可以输入;凭据按键经 `ShellService.injectTo` 定向注入,只投给 SystemUI 拥有的焦点窗口(安卓 13 起的 `injectInputEvent(event, mode, targetUid)`),锁屏上方另有窗口或已解锁回到 App 时系统拒绝,按键不会落到别处,修饰键也只在发过按键后向 SystemUI 释放;安卓 13 以前不输入凭据(`unsupported_keyguard`)。
 `TaskGate` 的锁屏关只挡手机步骤:网页(私有虚拟屏)、沙箱步骤熄屏锁屏时照常开始和继续,不去解锁;手机步骤只在系统实际亮屏解锁后继续,自动解锁返回后仍锁屏则用对应来源的文案结束任务(已做过步骤的本机授权任务改为提醒用户手动解锁后继续)。
 这次流程刚唤醒屏幕时 `dismiss` 在同一个有界等待(`waitMs`)里重试、每次前复核授权;解锁前等无障碍服务和接手机时共用 `AccessibilityRepair.awaitService`。

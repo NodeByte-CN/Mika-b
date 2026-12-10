@@ -11,6 +11,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import java.util.concurrent.TimeUnit
 
 class TelegramApiTest {
     private lateinit var server: MockWebServer
@@ -91,5 +92,48 @@ class TelegramApiTest {
         val req = server.takeRequest()
         assertEquals("/bot123456:ABCdefGHIjklMNOpqrsTUVwxyz/deleteMessage", req.path)
         assertTrue(req.body.readUtf8().contains("\"message_id\":77"))
+    }
+
+    private fun rateLimited(seconds: Int) = MockResponse().setResponseCode(429)
+        .setBody("""{"ok":false,"error_code":429,"description":"Too Many Requests: retry after $seconds","parameters":{"retry_after":$seconds}}""")
+
+    /** 被限流(429)时按服务端说的秒数等一次,把同一个请求原样重发;长回复分片连发时同一个会话大约只放行每秒一条。 */
+    @Test
+    fun `sendMessage retries once after rate limit`() = runBlocking {
+        server.enqueue(rateLimited(1))
+        server.enqueue(MockResponse().setBody("""{"ok":true,"result":{"message_id":5,"chat":{"id":99,"type":"private"}}}"""))
+
+        val started = System.nanoTime()
+        val sentId = api.sendMessage("123456:ABCdefGHIjklMNOpqrsTUVwxyz", 99L, "second half")
+        assertEquals(5L, sentId)
+        assertEquals(2, server.requestCount)
+        val first = checkNotNull(server.takeRequest(10, TimeUnit.SECONDS))
+        val second = checkNotNull(server.takeRequest(10, TimeUnit.SECONDS))
+        assertEquals(first.path, second.path)
+        val firstBody = first.body.readUtf8()
+        val secondBody = second.body.readUtf8()
+        assertEquals(firstBody, secondBody)
+        // 等够服务端说的那一秒
+        assertTrue(System.nanoTime() - started >= TimeUnit.SECONDS.toNanos(1))
+    }
+
+    /** 重发还被限流:不再试,照旧抛出去(结局仍是发送失败)。 */
+    @Test
+    fun `rate limit twice still fails after the one retry`() = runBlocking {
+        server.enqueue(rateLimited(1))
+        server.enqueue(rateLimited(1))
+
+        val e = runCatching { api.sendMessage("123456:ABCdefGHIjklMNOpqrsTUVwxyz", 99L, "hi") }.exceptionOrNull()
+        assertTrue(e.toString(), e is TelegramApiException && e.code == 429)
+        assertEquals(2, server.requestCount)
+    }
+
+    /** 等多久:服务端说了按它说的秒数,限在 1 到 15 秒;没说按 2 秒。 */
+    @Test
+    fun `rate limit wait follows retry_after within bounds`() {
+        assertEquals(2_000L, telegramRetryDelayMs(null))
+        assertEquals(3_000L, telegramRetryDelayMs(3))
+        assertEquals(1_000L, telegramRetryDelayMs(0))
+        assertEquals(15_000L, telegramRetryDelayMs(999))
     }
 }

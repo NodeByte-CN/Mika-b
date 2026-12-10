@@ -17,6 +17,7 @@ import com.wangzan101.mika.MikaApp
 import com.wangzan101.mika.R
 import com.wangzan101.mika.i18n.AppLanguage
 import com.wangzan101.mika.calls.instructions.CallInstructionStore
+import com.wangzan101.mika.calls.templates.CallTemplateStore
 import com.wangzan101.mika.core.agent.TaskState
 import com.wangzan101.mika.shell.IMikaShell
 import com.wangzan101.mika.voice.cascade.CallUse
@@ -105,6 +106,8 @@ class CallRuntime(internal val app: MikaApp) {
     val settings = CallSettings.create(app)
     val voiceProfiles = CallVoiceProfileStore.create(app)
     val instructions = CallInstructionStore.create(app)
+    val templates = CallTemplateStore.create(app)
+    val personas = com.wangzan101.mika.calls.persona.CallPersonaStore.create(app)
     internal val access = CallTelecomAccess(app)
     internal val realtimeController by lazy { VoiceModelEnvironment.get(app).realtime }
     internal val cascade by lazy { CascadeEngine(app) }
@@ -250,6 +253,7 @@ class CallRuntime(internal val app: MikaApp) {
         }
         scope.launch { records.writeFailed.collect { publish() } }
         scope.launch(Dispatchers.IO) { instructions.load() }
+        scope.launch(Dispatchers.IO) { templates.load(); personas.load() }
         scope.launch {
             // While the UI is hidden, only one expiry wake-up is needed for the standby notification.
             val pause = settings.state.map { config ->
@@ -491,6 +495,8 @@ class CallRuntime(internal val app: MikaApp) {
         var answerSent = false
         var telecomActionIssued = false
         var bridging = false
+        /** 外拨人设电话的预备台词和选句;电话收尾时关掉。 */
+        var planner: com.wangzan101.mika.voice.cascade.TurnPlanner? = null
         var aiActive = false
         var voiceStage = CallVoiceStage.Listening
         var activeAt: Long? = null

@@ -117,7 +117,7 @@ Open the call record to review, edit, save and copy the draft. It stays encrypte
 - In the chat and in voice calls, just talk to Mika. What it can answer right away, it answers right away; anything that needs doing (opening an app, looking something up online, operating the phone, sending a message), Mika says so and gets on with it, and you can keep talking about something else meanwhile.
 - What Mika is working on shows in the progress bar above the composer: one line when collapsed; expand it to see each step and how long it took, stop it, or open the full details.
 - While Mika works, just say it: add to or correct your request, ask how it is going, answer a question Mika asked, or say to stop, and Mika does that. Progress answers come from what is really happening, never guessed. Mika works from your whole sentence as you said it, never reworded, and never starts, answers or stops anything on its own without you asking.
-- When Mika needs you, a card shows in the conversation and you handle it right there: tap an option when it asks you to choose, "Allow this once" or "Refuse" when it needs your OK once, or "I’ll handle it" and then "Done" when it needs you on the phone.
+- When Mika needs you, a card shows in the conversation and you handle it right there: tap an option when it asks you to choose, "Allow this once" or "Refuse" when it needs your OK once (for the ones that don't spend money you can also tap "Allow for this task", and the same kind of action on the same target is not asked about again for the rest of the task), or "I’ll handle it" and then "Done" when it needs you on the phone.
 - When something is done, the result is written in full in the conversation; when it did not work out, Mika says why and what you can do next.
 - One message can start several things. Tasks that operate phone apps each use a background screen; beyond the limit in Settings › Preferences › Task running › "Phone tasks at once" they wait in line and start when the earlier ones finish. Chat and web-only tasks don't count toward the limit.
 - When you leave the chat, results and the reasons things did not work out are still written back to the conversation; finishing, failing and needing you also send a notification.
@@ -254,7 +254,7 @@ Phone app control needs wireless debugging paired once in the "Set up phone cont
 
 ## Try it
 
-At the top of an empty conversation is a nebula of the apps you use; as the light moves to an app, the line under the greeting changes to an example for it. Tap the example or an icon in the nebula to put that sentence in the input, edit it and send. When you tap the input, a row of examples also shows above it. Or try something like:
+At the top of an empty conversation is a nebula of the apps you use; as the light moves to an app, the line under the greeting changes to an example for it. Tap the example or an icon in the nebula to put that sentence in the input, edit it and send. When you start typing, the nebula dims and pauses and the example steps aside, and nothing else shows above the input; they come back as soon as the keyboard closes. Or try something like:
 
 - "Summarize what my WeChat group talked about today"
 - "Open Xiaohongshu and summarize what this creator posted recently"

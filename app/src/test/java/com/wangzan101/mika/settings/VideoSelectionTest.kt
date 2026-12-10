@@ -22,6 +22,11 @@ class VideoSelectionTest {
         assertTrue(VideoProviders.presetLabels().contains("火山方舟"))
     }
 
+    // 只提示真有视频接口的模板:方舟和 OpenAI;以 /v1 结尾的其他「OpenAI 兼容」模板不算
+    @Test fun onlyPresetsWithAVideoApiAreNamed() {
+        assertEquals(setOf("火山方舟", "OpenAI"), VideoProviders.presetLabels().toSet())
+    }
+
     @Test fun aCompatibleChoiceResolvesWithTheModelsDeclaredCapabilities() {
         val selection = VideoProviders.resolve(VideoChoice("ark", " doubao-seedance-2-5-260628 ", ArkSeedance.id), listOf(ark))
         selection as VideoSelection.Ready

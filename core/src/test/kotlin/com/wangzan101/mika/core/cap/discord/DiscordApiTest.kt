@@ -114,6 +114,52 @@ class DiscordApiTest {
         }
     }
 
+    /**
+     * 订了服务器消息(群聊开关打开)时,服务器频道里的消息也要交给调用方:渠道那一层再去掉 @ 标记、按开关决定收不收。
+     * 网关自己只拦机器人账号发的。
+     */
+    @Test fun gatewayPassesGuildMessagesWhenSubscribed() = runTest {
+        val server = MockWebServer()
+        server.start()
+        var identify = ""
+        try {
+            server.enqueue(
+                MockResponse().withWebSocketUpgrade(
+                    object : WebSocketListener() {
+                        override fun onOpen(webSocket: WebSocket, response: Response) {
+                            webSocket.send("""{"op":10,"d":{"heartbeat_interval":60000}}""")
+                        }
+
+                        override fun onMessage(webSocket: WebSocket, text: String) {
+                            if (text.contains("\"op\":2")) {
+                                identify = text
+                                webSocket.send("""{"op":0,"s":1,"t":"READY","d":{"session_id":"sess1","resume_gateway_url":"${server.url("/")}"}}""")
+                                // 服务器频道里 @ 机器人的消息
+                                webSocket.send("""{"op":0,"s":2,"t":"MESSAGE_CREATE","d":{"id":"m_guild","channel_id":"c1","guild_id":"g1","author":{"id":"u1","username":"alice"},"content":"<@bot1> check battery"}}""")
+                                // 机器人自己在频道里发的,不交
+                                webSocket.send("""{"op":0,"s":3,"t":"MESSAGE_CREATE","d":{"id":"m_bot","channel_id":"c1","guild_id":"g1","author":{"id":"bot1","username":"bot","bot":true},"content":"done"}}""")
+                                // 私信照旧
+                                webSocket.send("""{"op":0,"s":4,"t":"MESSAGE_CREATE","d":{"id":"m_dm","channel_id":"dm1","author":{"id":"u1","username":"alice"},"content":"hello mika"}}""")
+                                webSocket.close(1000, "done")
+                            }
+                        }
+                    },
+                ),
+            )
+            val gateway = DiscordGateway(OkHttpClient())
+            val events = mutableListOf<DiscordGateway.Event>()
+            val wsUrl = server.url("/").toString().replace("http://", "ws://")
+            gateway.runSession(wsUrl, "token", includeGuilds = true) { events += it }
+
+            val msgs = events.filterIsInstance<DiscordGateway.Event.Message>()
+            assertEquals(listOf("m_guild", "m_dm"), msgs.map { it.message.id })
+            // 服务器消息(1 shl 9)和私信(1 shl 12)一起申请
+            assertTrue(identify, identify.contains("\"intents\":4608"))
+        } finally {
+            server.shutdown()
+        }
+    }
+
     @Test fun sendMessageReturnsIdAndDeleteMessageDeletes() = runTest {
         val server = MockWebServer()
         server.start()

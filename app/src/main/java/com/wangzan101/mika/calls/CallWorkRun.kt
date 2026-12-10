@@ -13,6 +13,8 @@ import com.wangzan101.mika.BuildConfig
 import com.wangzan101.mika.R
 import com.wangzan101.mika.voice.cascade.CallUse
 import com.wangzan101.mika.voice.cascade.CascadeCallProvider
+import com.wangzan101.mika.calls.persona.PersonaCalls
+import com.wangzan101.mika.calls.persona.PersonaPrompt
 import com.wangzan101.mika.voice.model.VoiceErrorCategory
 import com.wangzan101.mika.voice.model.VoiceModelError
 import kotlinx.coroutines.CancellationException
@@ -96,8 +98,16 @@ internal suspend fun CallRuntime.runWork(w: Work) {
         // 标准通话:所属任务的状态每轮作为尾随附注给电话前台,系统提示保持字节不变
         val languageTag = callLanguageTag()
         val ownerBackground = w.ownerTask?.let { PhoneDesk.background(it, languageTag = languageTag) }
+        // 通话人设(电话设置 › 通话人设):只用于中文电话,读不出时当没开。外拨带任务的标准通话再按开关预备台词、选句
+        val persona = if (CallPolicy.isChineseLanguage(languageTag)) withContext(Dispatchers.IO) { personas.snapshot() }?.takeIf { it.enabled } else null
+        val planner = if (standard && persona != null && persona.scripted && w.direction == CallDirection.OUTGOING) {
+            w.task?.let { withContext(Dispatchers.IO) { PersonaCalls.planner(app, persona, it) } }
+        } else null
+        w.planner = planner
+        planner?.start()
         val provider = if (standard) CascadeCallProvider(cascade, CallUse.Phone, background = ownerBackground,
-            meter = w.ownerConversationId?.let(app.conversations::meter)) else if (migrated) {
+            meter = w.ownerConversationId?.let(app.conversations::meter), planner = planner,
+            ignoreMarks = if (persona?.focus == true) PersonaPrompt.IGNORE_MARKS else emptyList()) else if (migrated) {
             try {
                 realtimeController.callProvider()
             } catch (e: VoiceModelError) {
@@ -131,13 +141,20 @@ internal suspend fun CallRuntime.runWork(w: Work) {
         }
         validateTarget(w)
         // 现有电话提示在前,电话前台说明在后;实时通话把开场时所属任务的状态写进提示,之后变了再推
-        val systemPrompt = PhoneDesk.systemPrompt(
+        val basePrompt = PhoneDesk.systemPrompt(
             CallPolicy.prompt(w.config.systemPrompt, w.direction, ownerRules, task = w.task, languageTag = languageTag) + CallRuntime.phoneDtmfPrompt(languageTag),
             task = w.task.takeIf { w.direction == CallDirection.OUTGOING },
             openingOwnerTask = if (standard) null else PhoneDesk.renderOwnerTask(w.ownerTask?.value, languageTag = languageTag),
             canCue = PhoneDesk.canCue(standard, profile.protocol),
             languageTag = languageTag,
         )
+        // 人设接在电话提示后面;实时语音的提示有长度限制,放不下就照常不带人设
+        val personaPrompt = persona?.let { basePrompt + PersonaPrompt.systemBlock(it, standard, outgoing = w.direction == CallDirection.OUTGOING) }
+        val systemPrompt = when {
+            personaPrompt == null || standard -> personaPrompt ?: basePrompt
+            runCatching { provider.validate(profile, personaPrompt, enablePhoneDtmf = true) }.isSuccess -> personaPrompt
+            else -> basePrompt
+        }
         try {
             provider.validate(profile, systemPrompt, enablePhoneDtmf = true)
         } catch (_: IllegalArgumentException) {
@@ -279,6 +296,7 @@ internal suspend fun CallRuntime.runWork(w: Work) {
         withContext(NonCancellable) {
             w.mediaStage = MediaStage.RELEASE
             runCatching { w.session?.close() }.onFailure { debugMediaException(w, it) }
+            w.planner?.close()
             val restored = try { restoreAudio(w) } finally { releaseCallWakeLock(w) }
             if (w.stopReason.value == FAREWELL_ENDING) {
                 val target = w.track

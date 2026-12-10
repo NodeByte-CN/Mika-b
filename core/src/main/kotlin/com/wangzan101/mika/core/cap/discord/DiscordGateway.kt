@@ -34,7 +34,8 @@ import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
 
 /**
- * Discord Gateway v10 WebSocket session with Heartbeat, Identify, Resume, and DM MESSAGE_CREATE dispatch.
+ * Discord Gateway v10 WebSocket session with Heartbeat, Identify, Resume, and MESSAGE_CREATE dispatch
+ * (DMs always; server channels only when [runSession] is called with `includeGuilds`).
  */
 class DiscordGateway(
     /** 调用方给:走 NetProxy 的代理设置,readTimeout 设 0、带 ping(长连接)。 */
@@ -182,7 +183,8 @@ class DiscordGateway(
                             "MESSAGE_CREATE" -> {
                                 val d = frame.d ?: continue
                                 val msg = runCatching { json.decodeFromJsonElement(DiscordMessage.serializer(), d) }.getOrNull() ?: continue
-                                if (!msg.author.bot && msg.guildId == null) {
+                                // 没订服务器消息时只交私信;订了(群聊开关打开)服务器频道里的也交,收不收由渠道按 @ 标记和开关决定
+                                if (!msg.author.bot && (msg.guildId == null || includeGuilds)) {
                                     onEvent(Event.Message(msg))
                                 }
                             }

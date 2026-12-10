@@ -41,6 +41,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
@@ -84,6 +85,7 @@ import com.wangzan101.mika.settings.ProviderStore
 import com.wangzan101.mika.settings.SystemStatusMonitor
 import com.wangzan101.mika.task.TaskService
 import com.wangzan101.mika.ui.components.KeyboardDismissArea
+import com.wangzan101.mika.ui.components.SubPage
 import com.wangzan101.mika.ui.components.glassSource
 import com.wangzan101.mika.ui.components.rememberGlassBackdrop
 import com.wangzan101.mika.ui.theme.MikaTheme
@@ -1003,6 +1005,7 @@ private fun MikaRoot(
                     )
                 }
             }
+            val closeMemory: () -> Unit = { memoryRuntime.requestOpen(null); nav.back() }
             vm?.let { m ->
                 // 从结果卡片的「看看」进来:直接看技能分段
                 LaunchedEffect(m) {
@@ -1033,9 +1036,14 @@ private fun MikaRoot(
                             }
                         }
                     },
-                    onBack = { memoryRuntime.requestOpen(null); nav.back() },
+                    onBack = closeMemory,
                     importRequest = openMemory?.import,
                 )
+            } ?: run {
+                // 数据还没读完时也先画页面骨架,让它跟着换页动效滑入。
+                BackHandler(onBack = closeMemory)
+                val title = if (openMemory?.import == null) R.string.settings_memory_data else R.string.skills_import
+                SubPage(stringResource(title), closeMemory) {}
             }
         }
         Route.Run -> {

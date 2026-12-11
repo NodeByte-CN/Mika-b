@@ -34,6 +34,7 @@ Configure it separately in **Settings › Models › Decision model · Jev**. It
 |---|---|---|
 | TypeSafe | `https://api.typesafe.ai/v1/systemone` | `jev-1.14.0` |
 | OpenRouter | `https://openrouter.ai/api/v1/systemone` | `typesafe/jev-1.14` |
+| Alibaba Cloud Bailian Token Plan | `https://token-plan.cn-beijing.maas.aliyuncs.com/compatible-mode/v1/systemone` | `decision-model` |
 | Custom | A complete System One-compatible endpoint | As specified by the provider |
 
 Enter that provider's API key, enable the switch and choose **Save**. Changes apply to the next task. Selecting a different provider preset clears the previous key. **Test connection** classifies a fixed greeting without sending conversations or screenshots, saving settings, or enabling the service. The provider may charge for this test. Custom endpoints require HTTPS, except for local or LAN services; a chat `/chat/completions` endpoint is not compatible.
@@ -56,7 +57,7 @@ If the phone has no usable built-in recognition and you don't want to use a prov
 - **Downloaded or imported, every file must match the size and checksum built into the app** before the pack is installed; if one doesn't, you're told which.
 - **Space**: SenseVoice Small about 240 MB, Dolphin Base about 104 MB, Whisper Base about 161 MB, Whisper Small about 375 MB; keep about 50 MB extra free when downloading or importing. Voice packs are not backed up: after a new phone or a restore, download again. Your selection is kept and marked “Needs download”, and works as soon as the pack is back.
 - **How it's used**: with speech to text on Auto, the phone's built-in recognition is still used whenever it works; only when it can't be used does Mika use an installed pack, preferring the one recommended for the recognition language, otherwise any installed pack. You can also pick a pack directly in the list (marked “On-device · offline”), or put it last in the fallback chain so it takes over when cloud models can't be reached. Offline recognition shows the text after you finish speaking, not as you speak.
-- **Calls don't use voice packs**: in-app calls and AI phone calls keep their own recognition, and their lists don't show voice packs.
+- **On calls**: in-app calls and AI phone calls can listen with a voice pack too, but only with one that keeps up with a call (SenseVoice and Dolphin, which decode a whole line at once). Whisper-style packs, which generate word by word, are too slow: calls don't use them and their call lists don't show them. With a pack first in the chain, the cloud model picked for voice input follows it: if the pack fails to load or a line doesn't come out in time, that line goes to the cloud and the call carries on.
 - **Traditional Chinese**: when the language is Traditional Chinese, the recognized text currently comes out in Simplified Chinese.
 - Deleting a pack that voice input is using switches it back to Auto.
 
@@ -139,7 +140,7 @@ If you need a proxy to reach a model service but don't want a system-wide VPN, e
 A provider can have several keys: separate them with commas, semicolons or new lines in the API key field, or tap "Add API Key" in the provider's details.
 
 - With several usable keys, requests take turns across them.
-- When a key is rejected, that request is sent again with the next key, trying each key at most once. A key that got `429` (rate limit) cools down for a while (the provider's `Retry-After`, or 60 seconds if none is given) and rejoins the rotation when the cooldown ends. A key that got `401` or `403` (invalid or blocked) is marked unusable and does not recover on its own.
+- When a key is rejected, that request is sent again with the next key, trying each key at most once. A key that got `429` (rate limit) cools down for a while (the provider's `Retry-After`, or 60 seconds if none is given) and rejoins the rotation when the cooldown ends. A key that got `401` or `403` (invalid or blocked) is marked unusable and does not recover on its own. It shows as "Rejected" in the provider's details; once the problem is fixed, tap "Enable again" to put it back into the rotation, or remove it and add it again.
 - If every key has been tried and rejected, the error is handled as before (passed to a fallback model if you have one).
 
 ## Fallback models
@@ -147,7 +148,7 @@ A provider can have several keys: separate them with commas, semicolons or new l
 Under a role card in **Settings › Models** you can add fallback models for the main model and other roles, in order; they take over when the main model is unavailable.
 
 - Rate limits, server 5xx errors, network errors, an invalid key, exhausted quota, a missing or unavailable model, no tool support or an expired sign-in move on to the next fallback. Content refusals, an over-long context and malformed requests do not; the error is reported as is.
-- Once a task has switched to a fallback, the rest of that task uses it; the next task starts from the main model again.
+- Once a task has switched to a fallback, the rest of that task uses it; the next task starts from the main model again. That start does not always wait for the main model: if it is still cooling down from a rate limit with more than 5 seconds left and a fallback behind it has at most 5 seconds left, the fallback is asked first; if the fallbacks cannot answer, the main model is asked once its cooldown ends.
 - If the whole chain fails, the error says what went wrong with the main model and with each fallback.
 
 ## Model groups

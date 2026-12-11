@@ -1,4 +1,4 @@
-<!-- translated-from: README.md @ 6d96cde7318e -->
+<!-- translated-from: README.md @ 301889b90216 -->
 <div align="center">
 
 <img src="../media/logo.png" alt="Mika" width="88" />
@@ -9,11 +9,12 @@
 
 Mika mengoperasikan aplikasi, menjelajah web, menjalankan kode, membuat gambar dan video, menerima dan melakukan panggilan, serta membaca dan menulis data ponsel Anda. Mika bekerja di layar latar belakang yang tersembunyi, jadi Anda tetap bisa memakai ponsel seperti biasa.
 
-<a href="https://github.com/wangzan101/Mika/releases/latest"><img src="https://img.shields.io/badge/Unduh%20APK-Android%2010%2B-2ea043?style=for-the-badge&logo=android&logoColor=white" alt="Unduh APK" /></a> <a href="#mulai-dalam-tiga-langkah"><img src="https://img.shields.io/badge/Mulai-↓-555?style=for-the-badge" alt="Mulai" /></a> <a href="../README.en.md"><img src="https://img.shields.io/badge/Dokumentasi-Panduan-555?style=for-the-badge" alt="Dokumentasi" /></a>
+<a href="https://github.com/wangzan101/Mika/releases/latest"><picture><source media="(prefers-color-scheme: dark)" srcset="../media/readme/download.id.dark.svg" /><img src="../media/readme/download.id.light.svg" height="102" alt="Unduh APK" /></picture></a>&nbsp;<a href="https://github.com/wangzan101/Mika"><picture><source media="(prefers-color-scheme: dark)" srcset="../media/readme/star.id.dark.svg" /><img src="../media/readme/star.id.light.svg" height="102" alt="Star" /></picture></a>
+
+<sub>Android 10+ · Sumber terbuka dan gratis · Tanpa server · Tanpa root</sub><br/>
+<sub><a href="#mulai-dalam-tiga-langkah">Mulai ↓</a> · <a href="../README.en.md">Dokumentasi</a></sub>
 
 <a href="https://github.com/wangzan101/Mika"><img src="https://img.shields.io/github/stars/wangzan101/Mika?style=flat&logo=github&label=Star&color=FFD700" alt="Star" /></a> <a href="https://github.com/wangzan101/Mika/releases"><img src="https://img.shields.io/github/downloads/wangzan101/Mika/total?label=unduhan&color=2ea043" alt="unduhan" /></a> <a href="https://github.com/wangzan101/Mika/releases/latest"><img src="https://img.shields.io/github/v/release/wangzan101/Mika?include_prereleases&label=versi" alt="versi" /></a> <a href="https://trendshift.io/repositories/326940#achievements"><img src="https://img.shields.io/badge/Trendshift-%231%20Kotlin%20daily%20%26%20weekly-555" alt="Trendshift: repositori Kotlin #1 harian dan mingguan" /></a>
-
-<sub>Sumber terbuka dan gratis · Tanpa server · Tanpa root</sub>
 
 <img src="../media/readme/hero.webp" width="100%" alt="Animasi perkenalan Mika: dibuka dengan logo Mika dan kalimat &quot;Asisten AI yang tinggal di ponsel Anda&quot;; lalu ucapkan &quot;bandingkan tiga kedai milk tea di dekat sini dan buat tabelnya&quot;, Anda tetap menggulir ponsel sementara Mika membuka aplikasi pesan-antar di layar latar belakangnya, membandingkan kedai satu per satu dan mengembalikan sebuah tabel; lalu tiga rekaman layar asli: membandingkan dua ponsel di web dalam bentuk tabel, menyimpan tiga kafe yang dilihat di Xiaohongshu ke Dianping, dan membuat grafik dari sebuah tagihan; terakhir delapan jenis hal yang bisa dilakukannya" />
 
@@ -75,7 +76,7 @@ Anda juga bisa mengucapkan:
 - **Aplikasi**: "Rangkum apa saja yang dibahas grup hari ini"; jadikan Mika asisten digital default, lalu tekan lama tombol daya untuk memanggilnya beserta layar saat ini <sub>(bisa dengan aplikasi apa pun, tanpa root dan tanpa integrasi khusus per aplikasi; login, kode verifikasi, dan pembayaran diserahkan kepada Anda)</sub>
 - **Web**: "Lihat apa kata orang tentang earbud ini dan rangkum kelebihan dan kekurangannya", "Unduh PDF makalah ini dan terjemahkan ke bahasa Indonesia" <sub>(peramban bawaan kelas desktop yang tetap masuk, bisa mengunduh dan mengunggah)</sub>
 - **File**: "Transkripsikan rekaman ini dan jadikan notulen rapat", "Gabungkan tabel di tangkapan layar ini menjadi satu lembar Excel" <sub>(setiap obrolan punya sandbox Linux yang menjalankan Python, Node, dan shell)</sub>
-- **Kreasi**: kirim foto, "ganti latar belakangnya jadi pantai"; "buat video 5 detik dari foto ini" <sub>(gambar dengan OpenAI atau Gemini, video dengan Volcengine Ark Seedance, semuanya memakai kunci Anda sendiri)</sub>
+- **Kreasi**: kirim foto, "ganti latar belakangnya jadi pantai"; "buat video 5 detik dari foto ini" <sub>(gambar dengan OpenAI atau Gemini, video dengan Volcengine Ark Seedance atau OpenAI, semuanya memakai kunci Anda sendiri)</sub>
 - **Panggilan**: "Telepon tukang servis dan tanyakan jam berapa dia bisa datang memperbaiki AC besok"; setelah panggilan, susun pesan tindak lanjut <sub>(mode Standar: pengenalan suara → model chat Anda → sintesis suara, model apa pun bisa; atau Waktu nyata dengan OpenAI Realtime atau Volcengine Ark Doubao)</sub>
 - **Data ponsel**: "Pindahkan rapat besok ke jam 4 dan kirim SMS ke semua yang diundang", "Kode verifikasi barusan berapa?", "Nyalakan Jangan Ganggu dan matikan besok jam 7" <sub>(bertanya dulu sebelum menghapus atau mengirim SMS)</sub>
 - **Otomatisasi**: "Lakukan check-in harian saya di aplikasi belanja ini, dan mulai sekarang setiap hari jam 8", "Beri tahu saya kalau harga barang ini turun lebih dari Rp500.000"
@@ -210,7 +211,7 @@ flowchart LR
 - **Laporkan masalah**: [buka issue](https://github.com/wangzan101/Mika/issues/new/choose); Tentang Mika › Kirim masukan di aplikasi bisa melampirkan data diagnostik
 - **Berkontribusi**: cara termudah untuk mulai adalah menambahkan pengetahuan penggunaan untuk sebuah aplikasi atau situs web (teks biasa, tanpa kode); kontribusi kode juga disambut, lihat [panduan kontribusi](../../.github/CONTRIBUTING.md)
 
-<p align="center">⭐ Jika Mika menghemat waktu Anda, beri bintang — itu membantu lebih banyak orang menemukannya.</p>
+<p align="center"><a href="https://github.com/wangzan101/Mika"><picture><source media="(prefers-color-scheme: dark)" srcset="../media/readme/star-card.id.dark.svg" /><img src="../media/readme/star-card.id.light.svg" width="640" alt="Jika Mika menghemat waktu Anda, beri bintang — itu membantu lebih banyak orang menemukannya." /></picture></a></p>
 
 ## Star History
 

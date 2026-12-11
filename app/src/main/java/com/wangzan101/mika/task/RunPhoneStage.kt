@@ -270,6 +270,15 @@ internal suspend fun TaskRun.moveBackTarget(ph: RunPhone, fromMainOnly: Boolean 
     }
 }
 
+/**
+ * 解锁失败给用户看的一句。这条分流的自动解锁已暂停([paused]:输入凭据后没解开,存着「可能输错」的占位)时补上恢复办法——
+ * 开关和凭据看着都正常,只有重新保存凭据才恢复。按存储的占位判断、不看状态码:落下占位的是第一次失败
+ * (unlock_failed / input_failed 等),attempt_blocked 只是之后每次被挡。[local] 选本机或远程分流各自的设置入口。
+ */
+internal fun unlockFailureLine(base: String, paused: Boolean, local: Boolean): String =
+    if (!paused) base
+    else base + " " + tr(if (local) R.string.device_local_unlock_paused else R.string.device_remote_unlock_paused)
+
 internal suspend fun TaskRun.assembleGate(ph: RunPhone): TaskGate {
     val shellUp = ph.shellUp
     val states = ph.states
@@ -326,13 +335,21 @@ internal suspend fun TaskRun.assembleGate(ph: RunPhone): TaskGate {
             // 渠道任务按发起它的渠道指路(每个渠道设置里都有自己的解锁授权)
             val channelTitle = channelPeer?.takeIf { provenance.origin == RunOrigin.Channel }
                 ?.let { app.channels.titleRes(it.channelId) }
+            // 界面任务只有本机分流;定时任务按这次实际走的分流给指引;渠道和电脑任务走远程分流
+            val local = provenance.origin == RunOrigin.Ui || unlockWasLocal
+            val config = app.deviceAccess.settings.config.value
             when {
-                // 按键被系统拒绝:不是开关或凭据的事,按厂商点名开发者选项里的那个开关
+                // 按键被系统拒绝:不是开关或凭据的事,按厂商点名开发者选项里的那个开关(占位已撤掉,没有暂停)
                 status == DeviceAccess.KEYS_REFUSED -> unlockKeysRefusedMessage()
-                channelTitle != null -> tr(R.string.channel_unlock_failed, tr(channelTitle))
-                // 界面任务只有本机分流;定时任务按这次实际走的分流给指引
-                provenance.origin == RunOrigin.Ui || unlockWasLocal -> tr(R.string.device_local_unlock_failed)
-                else -> tr(R.string.trigger_unlock_failed)
+                else -> unlockFailureLine(
+                    when {
+                        channelTitle != null -> tr(R.string.channel_unlock_failed, tr(channelTitle))
+                        local -> tr(R.string.device_local_unlock_failed)
+                        else -> tr(R.string.trigger_unlock_failed)
+                    },
+                    paused = if (local) config.localBlocked else config.blocked,
+                    local = local,
+                )
             }
         },
     ) {

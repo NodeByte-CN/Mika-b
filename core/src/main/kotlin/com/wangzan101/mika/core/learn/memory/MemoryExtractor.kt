@@ -20,7 +20,7 @@ enum class NoteKind { added, updated, forgot, pending }
 
 /**
  * 结果卡片下的一行。只带种类和编号,不带记忆内容:对话文件是明文,内容每次从加密的记忆里现取([text])。
- * [undoToken] 交给 [MemoryStore.undo];[pendingId] 是待批准的做法(「好」= approve,「不要」= 撤销或删除)。
+ * [undoToken] 交给 [MemoryStore.undo];[pendingId] 是待批准的做法(「好」= approve,「不要」= 撤销这次改动:改已有条目的原来那份留着,新加的删掉)。
  */
 @kotlinx.serialization.Serializable
 data class MemoryNote(val kind: NoteKind, val memoryId: String, val undoToken: String?, val pendingId: String?) {

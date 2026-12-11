@@ -218,7 +218,8 @@ class DiscordApi(
         chunks.forEachIndexed { idx, chunk ->
             val payload = buildJsonObject {
                 put("content", chunk)
-                if (idx == 0 && !replyToMessageId.isNullOrBlank()) {
+                // 切成几条时每一条都引用同一条消息,不让后面几条变成频道里的普通消息(和 Slack 的消息列一样)
+                if (!replyToMessageId.isNullOrBlank()) {
                     put("message_reference", buildJsonObject {
                         put("message_id", replyToMessageId)
                         put("fail_if_not_exists", false)

@@ -179,4 +179,47 @@ class DiscordApiTest {
             server.shutdown()
         }
     }
+
+    /** 长回复被切成几条时每一条都引用同一条消息：只给第一条带的话，后面几条是频道里的普通消息。 */
+    @Test fun longReplyReferencesTheSameMessageFromEveryPart() = runTest {
+        val server = MockWebServer()
+        server.start()
+        try {
+            server.enqueue(MockResponse().setBody("""{"id":"msg-1"}"""))
+            server.enqueue(MockResponse().setBody("""{"id":"msg-2"}"""))
+            val api = DiscordApi(OkHttpClient(), baseUrl = server.url("/api/v10").toString().trimEnd('/'))
+
+            val first = api.sendMessage("Bot token", "c1", "a".repeat(2000) + "\n\n" + "b".repeat(100), replyToMessageId = "m-mention")
+
+            assertEquals("msg-1", first)
+            assertEquals(2, server.requestCount)
+            repeat(2) {
+                val body = server.takeRequest().body.readUtf8()
+                assertTrue(body, body.contains("\"message_reference\":{\"message_id\":\"m-mention\""))
+            }
+        } finally {
+            server.shutdown()
+        }
+    }
+
+    /** 不带引用的长回复照旧是普通消息。 */
+    @Test fun longReplyWithoutAReferenceStaysPlain() = runTest {
+        val server = MockWebServer()
+        server.start()
+        try {
+            server.enqueue(MockResponse().setBody("""{"id":"msg-1"}"""))
+            server.enqueue(MockResponse().setBody("""{"id":"msg-2"}"""))
+            val api = DiscordApi(OkHttpClient(), baseUrl = server.url("/api/v10").toString().trimEnd('/'))
+
+            assertEquals("msg-1", api.sendMessage("Bot token", "c1", "a".repeat(2000) + "\n\n" + "b".repeat(100)))
+
+            assertEquals(2, server.requestCount)
+            repeat(2) {
+                val body = server.takeRequest().body.readUtf8()
+                assertFalse(body, body.contains("message_reference"))
+            }
+        } finally {
+            server.shutdown()
+        }
+    }
 }

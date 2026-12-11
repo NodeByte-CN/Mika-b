@@ -1,7 +1,12 @@
 package com.wangzan101.mika.memory
 
 import android.content.Context
+import android.util.Log
+import com.wangzan101.mika.cap.sandbox.SandboxDirs
+import com.wangzan101.mika.cap.sandbox.SandboxState
+import com.wangzan101.mika.cap.sandbox.SkillsSync
 import com.wangzan101.mika.chat.ConversationStore
+import com.wangzan101.mika.core.cap.sandbox.SandboxStatus
 import com.wangzan101.mika.core.learn.memory.MemoryItem
 import com.wangzan101.mika.core.learn.memory.MemoryNote
 import com.wangzan101.mika.core.learn.memory.MemoryStore
@@ -21,6 +26,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import java.io.File
 import java.security.KeyStore
 import java.util.UUID
@@ -112,14 +118,24 @@ class MemoryRuntime(context: Context) {
     @Synchronized fun taskMemory(): TaskMemoryStore =
         taskMemory ?: TaskMemoryStore(taskMemoryFile(), System::currentTimeMillis, { UUID.randomUUID().toString() }).also { taskMemory = it }
 
-    /** 「全部清除」:记忆、另存的坏文件、个人技能与草稿都删掉,并重建记忆密钥;对话里的记忆提示也去掉。 */
-    @Synchronized fun wipeAll() {
+    /**
+     * 「全部清除」:记忆、另存的坏文件、个人技能与草稿都删掉,并重建记忆密钥;对话里的记忆提示也去掉。
+     * 最后同步一次沙箱的技能目录,导入技能的脚本和参考资料不留在里面;调用方放到后台线程上。
+     */
+    fun wipeAll() {
+        wipeFiles()
+        // 不拿着本对象的锁去等:同步要排沙箱目录的许可,等的期间别的任务还要取记忆和个人技能
+        runCatching { runBlocking { SkillsSync.sync(SandboxDirs(app)) { SandboxState.get(app).status.value is SandboxStatus.Ready } } }
+            .onFailure { Log.w(TAG, "skill sync after clearing everything failed", it) }
+    }
+
+    @Synchronized private fun wipeFiles() {
         store().clearAll()
         file().wipe()
         taskMemory().clearAll()
         taskMemoryFile().wipe()
         runCatching { KeyStore.getInstance("AndroidKeyStore").apply { load(null) }.deleteEntry(KEY_ALIAS) }
-        File(app.filesDir, "skills").deleteRecursively()
+        skills().clearAll()
         File(app.filesDir, "knowledge/app-drafts").deleteRecursively()
         File(app.filesDir, "knowledge/apps").deleteRecursively()
         stripMemory(null)
@@ -140,6 +156,7 @@ class MemoryRuntime(context: Context) {
 
     companion object {
         const val KEY_ALIAS = "mika-memory"
+        private const val TAG = "MemoryRuntime"
 
         fun of(context: Context): MemoryRuntime = (context.applicationContext as? Owner)?.memory
             ?: error("the Application (${context.applicationContext.javaClass.name}) must implement MemoryRuntime.Owner to give the memory runtime")

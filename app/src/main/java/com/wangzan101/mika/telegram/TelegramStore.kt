@@ -2,6 +2,7 @@ package com.wangzan101.mika.telegram
 
 import com.wangzan101.mika.channel.ChannelGroups
 import com.wangzan101.mika.core.cap.telegram.TelegramAccount
+import com.wangzan101.mika.core.cap.telegram.TelegramUpdate
 import com.wangzan101.mika.core.run.ChannelPeer
 import com.wangzan101.mika.core.workspace.AtomicFiles
 import com.wangzan101.mika.settings.KeyCipher
@@ -29,6 +30,7 @@ private data class TelegramState(
     val pending: List<PendingTelegramMessage> = emptyList(),
     val recentSources: List<IndexedTelegramMessage> = emptyList(),
     val acknowledgedMessages: List<String> = emptyList(),
+    val bufferedAlbumUpdates: List<TelegramUpdate> = emptyList(),
 )
 
 @Serializable
@@ -131,10 +133,13 @@ class TelegramStore(
 
     @Synchronized fun offset(): Long = state.offset
 
-    @Synchronized fun saveOffset(value: Long, expectedAccount: TelegramAccount? = null) {
-        if (expectedAccount != null && (account != expectedAccount || !state.enabled)) return
-        if (value <= state.offset) return
-        val next = state.copy(offset = value)
+    @Synchronized internal fun bufferedAlbumUpdates(): List<TelegramUpdate> = state.bufferedAlbumUpdates
+
+    /** 相册跨页时先把已收到的部分和 offset 一起落盘，再向 Telegram 确认这一页。 */
+    @Synchronized internal fun savePoll(offset: Long, albums: List<TelegramUpdate>, expectedAccount: TelegramAccount) {
+        if (account != expectedAccount || !state.enabled) return
+        val next = state.copy(offset = maxOf(state.offset, offset), bufferedAlbumUpdates = albums)
+        if (next == state) return
         saveState(next)
         state = next
     }
@@ -175,6 +180,8 @@ class TelegramStore(
         expectedAccount: TelegramAccount? = null,
         requireMatchingAsk: Boolean? = null,
         sourceImages: List<SavedTelegramImage>? = null,
+        // 同一个相册里其余几条的编号:和这一条一起记成已处理,更新重发时不会再各起一个任务
+        alsoHandled: List<String> = emptyList(),
     ): Boolean {
         if (expectedAccount != null && !accepts(peer, expectedAccount)) return false
         if (hasMessage(messageId)) return false
@@ -184,6 +191,8 @@ class TelegramStore(
         val next = state.copy(
             recentSources = sources,
             pending = state.pending + PendingTelegramMessage(messageId, peer, text, replyToAskId, noticeOnly, requireMatchingAsk),
+            acknowledgedMessages = (state.acknowledgedMessages.filterNot { it in alsoHandled } + alsoHandled)
+                .takeLast(MAX_ACKNOWLEDGED_MESSAGES),
         )
         saveState(next)
         state = next
@@ -197,12 +206,17 @@ class TelegramStore(
 
     @Synchronized fun pending(): List<PendingTelegramMessage> = state.pending
 
-    @Synchronized fun acknowledge(messageId: String, expectedAccount: TelegramAccount? = null) {
+    @Synchronized fun acknowledge(
+        messageId: String,
+        expectedAccount: TelegramAccount? = null,
+        alsoHandled: List<String> = emptyList(),
+    ) {
         if (expectedAccount != null && account != expectedAccount) return
-        if (messageId in state.acknowledgedMessages && state.pending.none { it.messageId == messageId }) return
+        val ids = listOf(messageId) + alsoHandled
+        if (ids.all { id -> id in state.acknowledgedMessages && state.pending.none { it.messageId == id } }) return
         val next = state.copy(
-            pending = state.pending.filterNot { it.messageId == messageId },
-            acknowledgedMessages = (state.acknowledgedMessages.filterNot { it == messageId } + messageId)
+            pending = state.pending.filterNot { it.messageId in ids },
+            acknowledgedMessages = (state.acknowledgedMessages.filterNot { it in ids } + ids)
                 .takeLast(MAX_ACKNOWLEDGED_MESSAGES),
         )
         saveState(next)

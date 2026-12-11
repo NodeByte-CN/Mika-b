@@ -65,7 +65,8 @@ internal object MemorySearch : AgentTool {
 
     override suspend fun execute(a: Args, ctx: ToolContext): ToolExecution {
         val q = a.str("query", max = 100)!!
-        val found = MemoryIndex(ctx.config.memory!!.items.value).search(q, MEMORY_SEARCH_LIMIT)
+        // 查找,不是按相关性召回:同一个词在好几条记忆里都有也照样列出来,后面改、删才找得到用户指的那一条
+        val found = MemoryIndex(ctx.config.memory!!.items.value).lookup(q, MEMORY_SEARCH_LIMIT)
         ctx.noteMemorySearch(found.map { (m, _) -> m.id })
         return ok {
             put("memories", JsonArray(found.map { (m, _) ->

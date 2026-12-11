@@ -320,7 +320,7 @@ AI 电话能力在 `core/calls/`(§19([calls.md](calls.md)))。
 - 风控:网页障碍判定(`WebBarrier`)除了限流状态码、人机验证框架,也认字不多的风控拦截页(访问异常、环境异常、操作过于频繁、unusual traffic,或「安全提示」「Security check」这类标题加上异常、验证一类的字),判成要用户处理(access_blocked),`web_diagnose` 提示交给用户、别马上重试;`web_capture` 取回的响应顶层报信息的字段(message、msg、error…)在说被风控拦下时,结果带上 `riskControl` 和同样的提示。
 - 页面弹出的新窗口(用户手势里的 `target=_blank`、`window.open`)在任务的标签池里开新标签并切过去,和普通标签一样能去任何网站(第三方登录、支付、搜索结果的中转跳转都要跨站);页面 `window.close()` 关掉自己时关掉那个标签。网页动作前后比较本任务的标签(`TabChanges`):开了新标签、当前标签换了、页面关掉了自己、为腾位置关掉了旧标签(原因记在 `WebTabPool.closedReason`)都写进动作结果的提示,当前标签换到别的网站时 `app_switched` 按新的当前标签算。还没连过 DevTools 的标签(弹出的窗口、内存回收后重新加载的、从浏览器页借来或收下的)在读屏、切换和动作交回结果前先连上、等页面安静(`WebScreen.attachFirst`):第一次连上会为换成桌面版重新加载一次页面,不先等完,读到的编号和发出的点击就落在正在重新加载的页面上。
 - `web_upload` 真实点一下、接住页面弹出的文件选择框,所以给文件输入框本身或页面自己的「选择文件」按钮都行(常见写法把输入框藏起来,读屏里没有它);点了没弹出报 `upload_not_opened`。
-- `web_wait_for` 的 text_present / text_absent 读整页可见的字(`PageScript.readPage(whole = true)`),不只主内容区:「请稍候」遮罩、提示条常在 `main` 外面。
+- `web_wait_for` 的 text_present / text_absent 在分页之前匹配整页可见的字(页面脚本的 `PageScript.containsText`,不滚动、不动页面),不只主内容区:「请稍候」遮罩、提示条常在 `main` 外面。
 - `web_scroll` 不给坐标、默认幅度的上下滚动和手机一样交给端口自己滚(`ScrollTools`,不分手机网页):网页桌面版且标签在显示时用滚轮,否则原生滑动;给了坐标、横滑或改了幅度才按手势滑。
 - 工具:`web_navigate`、`web_observe`、`web_read_page`、`web_list_elements`、`web_tap`、`web_type_text`、`web_clear_text`、`web_scroll`、`web_swipe`、`web_press_key`、`web_back`、`web_tabs`、`web_wait_for`、`web_interact`、`web_downloads`、`web_upload`、`web_capture`、`web_screenshot`、`web_diagnose`、`web_evaluate_js`、`web_script`、`web_site_mode`、`web_keep_open`,以及看图类工具。
 
@@ -364,9 +364,9 @@ AI 电话能力在 `core/calls/`(§19([calls.md](calls.md)))。
 `video_generate`(用户在「模型 › 视频模型」里选了服务商和模型并打开才提供,每任务默认至多 1 个)提交异步任务、轮询、把结果边下边写进 `cache/video-gen/` 再写进 `/workspace/out/video/`,生成的视频随这一轮存进对话、画成卡片。进度(已提交、排队、生成中)按用户语言显示在任务卡片上。首帧图过大时先缩到长边 2048 的 JPEG 再发。
 
 视频生成是服务商声明出来的一项能力,不是每家都有。
-`core/model/VideoBackend.kt` 里一个 `VideoBackend` 声明一种协议:`serves(baseUrl)` 认哪些服务商地址(只认官方文档写明的地址,中转、自定义地址不认),`capabilities(model)` 给每个模型能做什么(时长范围、宽高比、清晰度、能否带首帧、带首帧时比例是否跟图走、能否要声音;认不出的模型给各模型都支持的那部分),`create(VideoEndpoint)` 建 `VideoModel` 适配器;`VideoBackends.all` 是登记表,目前只有火山方舟 Seedance(声明在 `ArkSeedance.kt`、适配器在 `ArkSeedanceModel.kt`,这家的细节只在这两个文件里)。
+`core/model/VideoBackend.kt` 里一个 `VideoBackend` 声明一种协议:`serves(baseUrl)` 认哪些服务商地址(只认官方文档写明的地址,中转、自定义地址不认),`capabilities(model)` 给每个模型能做什么(时长范围、宽高比、清晰度、能否带首帧、带首帧时比例是否跟图走、能否要声音;认不出的模型给各模型都支持的那部分),`create(VideoEndpoint)` 建 `VideoModel` 适配器;`VideoBackends.all` 是登记表,现有两家:火山方舟 Seedance(声明在 `ArkSeedance.kt`、适配器在 `ArkSeedanceModel.kt`)和 OpenAI 的 `/videos`(Sora 2;声明和适配器都在 `OpenAiVideos.kt`,只认官方的 `api.openai.com`),每家的细节只在它自己的文件里。
 App 侧 `settings/VideoSelection.kt` 的 `VideoProviders` 按登记表筛服务商、核对存着的选择:设置页只列能生成视频的服务商,时长、宽高比、清晰度的选项来自所填模型的能力;存着的选择(`VideoChoice`:服务商、模型、协议 ID)在服务商被删、或地址改得不再说那种协议时为 `Stale`,不清掉(地址改回来还能用),设置页说明原因,`ProviderStore.videoModel` 不建模型,任务里也就没有这个工具,请求不会发到不说这种协议的地址。
-再接一家只要写一个适配器加一个声明、登记进 `VideoBackends.all`,工具、`AndroidVideoGenerationPort`、`TaskRun` 都不用改(服务商须先过「只接主流、可信的」审查)。
+再接一家只要写一个适配器加一个声明、登记进 `VideoBackends.all`,工具、`AndroidVideoGenerationPort`、`TaskRun` 都不用改(服务商须先过「只接主流、可信的」审查)。服务商配了密钥池时,把 `VideoEndpoint` 的 `nextKey` / `keyLedger` 交给适配器,提交那一步走 `withKeyRotationOnFailure`(被上游拒绝就记账、换下一把,成功时把这把记回可用;两家都这么接),之后的查询、下载、取消固定用提交那把。
 
 计费安全:提交请求不自动重发(关掉 OkHttp 的连接失败重试),请求发出后连接断了报 `VideoModelError.Unconfirmed`(不知道建没建成);轮询有总时限(默认 30 分钟),偶发的网络 / 5xx / 限流容忍几次,不因一次抖动丢下已在计费的任务;提交时带服务商允许的最短过期时间(方舟 `execution_expires_after` 为 1 小时),本地放弃的任务不会排很久之后才跑。
 提交之后因取消、本地超时或出错不再等时,尽力发一次取消(方舟 DELETE:只有排队中的能取消、不再计费;生成中的取消不了,会跑完并计费)。

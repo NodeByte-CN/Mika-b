@@ -206,6 +206,8 @@ data class ModelSetupUi(
     val groups: List<ModelGroup> = emptyList(),
     val keyed: Set<String> = emptySet(),
     val providerKeyMap: Map<String, List<String>> = emptyMap(),
+    /** 各服务商池里被上游拒绝过(401/403)、这次运行里不再参与轮换的 Key,按服务商 id。 */
+    val rejectedProviderKeys: Map<String, Set<String>> = emptyMap(),
     val listing: Map<String, ListState> = emptyMap(),
     /** ChatGPT 服务商的账号;没有这家时为 null。 */
     val chatGptAccount: ChatGptAccount? = null,

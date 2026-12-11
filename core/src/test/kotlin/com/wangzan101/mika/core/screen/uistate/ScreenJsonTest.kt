@@ -8,6 +8,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ScreenJsonTest {
@@ -68,5 +69,24 @@ class ScreenJsonTest {
             for (k in listOf("states", "editable", "scrollable", "focused", "secret")) assertNull("${e["ref"]} $k", e[k])
         }
         assertEquals("/item/9", (els[2] as JsonObject).flag("href"))
+    }
+}
+
+class ScreenTextLinksTest {
+    private fun el(ref: String, name: String, href: String? = null) =
+        UiElement(ref, if (href != null) "link" else "text", name, 100, 100, listOf(0, 0, 100, 100), null, href != null, false, false, href = href)
+
+    @Test fun webReadKeepsLinkTargetsAfterTheText() {
+        val s = ScreenSnapshot(
+            "s1", null,
+            listOf(el("@e1", "狐主任唠幕后 40.7万", "https://www.bilibili.com/video/BV1bWst6oEsM/"), el("@e2", "下一页", "/p/2"), el("@e3", "热门", "/p/2")),
+            1000, 1000, web = WebInfo("https://search.bilibili.com/all", "搜索", "t1", 200),
+        )
+        val lines = screenText(s).lines()
+        // 元素文字在前,链接目标排在最后(放不下时先截它们),同一目标只记一次
+        assertEquals(listOf("狐主任唠幕后 40.7万", "下一页", "热门"), lines.subList(2, 5))
+        assertEquals(listOf("链接目标:https://www.bilibili.com/video/BV1bWst6oEsM/", "链接目标:/p/2"), lines.drop(5))
+        // 回答里从链接目标读到的视频号有据可查
+        assertTrue(com.wangzan101.mika.core.eval.Checks.grounded("视频号 BV1bWst6oEsM,播放 40.7万", listOf(screenText(s)), 2))
     }
 }

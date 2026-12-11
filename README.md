@@ -8,11 +8,12 @@
 
 It operates apps, browses the web, runs code, makes images and videos, answers and places calls, and reads and writes your phone's data. It works on a hidden background screen, so you keep using your phone as usual.
 
-<a href="https://github.com/wangzan101/Mika/releases/latest"><img src="https://img.shields.io/badge/Download%20APK-Android%2010%2B-2ea043?style=for-the-badge&logo=android&logoColor=white" alt="Download APK" /></a> <a href="#get-started-in-three-steps"><img src="https://img.shields.io/badge/Get%20started-↓-555?style=for-the-badge" alt="Get started" /></a> <a href="docs/README.en.md"><img src="https://img.shields.io/badge/Docs-Guide-555?style=for-the-badge" alt="Docs" /></a>
+<a href="https://github.com/wangzan101/Mika/releases/latest"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/readme/download.en.dark.svg" /><img src="docs/media/readme/download.en.light.svg" height="102" alt="Download APK" /></picture></a>&nbsp;<a href="https://github.com/wangzan101/Mika"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/readme/star.en.dark.svg" /><img src="docs/media/readme/star.en.light.svg" height="102" alt="Star" /></picture></a>
+
+<sub>Android 10+ · Open source and free · No server · No root</sub><br/>
+<sub><a href="#get-started-in-three-steps">Get started ↓</a> · <a href="docs/README.en.md">Docs</a></sub>
 
 <a href="https://github.com/wangzan101/Mika"><img src="https://img.shields.io/github/stars/wangzan101/Mika?style=flat&logo=github&label=Star&color=FFD700" alt="Star" /></a> <a href="https://github.com/wangzan101/Mika/releases"><img src="https://img.shields.io/github/downloads/wangzan101/Mika/total?label=downloads&color=2ea043" alt="downloads" /></a> <a href="https://github.com/wangzan101/Mika/releases/latest"><img src="https://img.shields.io/github/v/release/wangzan101/Mika?include_prereleases&label=version" alt="version" /></a> <a href="https://trendshift.io/repositories/326940#achievements"><img src="https://img.shields.io/badge/Trendshift-%231%20Kotlin%20daily%20%26%20weekly-555" alt="Trendshift" /></a>
-
-<sub>Open source and free · No server · No root</sub>
 
 <img src="docs/media/readme/hero.webp" width="100%" alt="Mika intro animation: it opens with the Mika logo and the line &quot;The AI assistant that lives in your phone&quot;; then say &quot;compare three milk tea shops nearby and make a table&quot;, keep scrolling your phone while Mika opens a delivery app on its background screen, compares the shops one by one and hands back a table; then three real screen recordings: comparing two phones on the web as a table, saving three cafés seen on Xiaohongshu to Dianping, and charting a bill; finally the eight kinds of things it can do" />
 
@@ -72,7 +73,7 @@ You can also say:
 - **Apps**: "Sum up what the group chatted about today"; set Mika as the default digital assistant and long-press the power button to call it with the current screen <sub>(works with any app, no root, no per-app integration; logins, verification codes and payments are handed to you)</sub>
 - **Web**: "See what people say about these earbuds and sum up the pros and cons", "Download this paper's PDF and translate it into Chinese" <sub>(a built-in desktop-class browser that stays signed in, downloads and uploads)</sub>
 - **Files**: "Transcribe this recording and turn it into meeting notes", "Combine the tables in these screenshots into one Excel sheet" <sub>(each conversation has a Linux sandbox that runs Python, Node and shell)</sub>
-- **Create**: send a photo, "change the background to a beach"; "make a 5-second video from this photo" <sub>(images with OpenAI or Gemini, videos with Volcengine Ark Seedance, all on your own key)</sub>
+- **Create**: send a photo, "change the background to a beach"; "make a 5-second video from this photo" <sub>(images with OpenAI or Gemini, videos with Volcengine Ark Seedance or OpenAI, all on your own key)</sub>
 - **Calls**: "Call the repairman and ask what time he can come fix the AC tomorrow"; after a call, draft a follow-up message <sub>(Standard mode: speech recognition → your chat model → speech synthesis, any models; or Realtime with OpenAI Realtime or Volcengine Ark Doubao)</sub>
 - **Phone data**: "Move tomorrow's meeting to 4 and text everyone invited", "What was that verification code just now?", "Turn on Do Not Disturb and turn it off at 7 tomorrow" <sub>(asks you before deleting or texting)</sub>
 - **Automation**: "Do my daily check-ins in these shopping apps, and every day at 8 from now on", "Tell me when this drops by more than $50"
@@ -219,7 +220,7 @@ flowchart LR
 - **Report a problem**: [open an issue](https://github.com/wangzan101/Mika/issues/new/choose); About › Send feedback in the app can attach diagnostics
 - **Contribute**: the easiest start is adding usage knowledge for an app or website (plain text, no code needed); code contributions are welcome too, see the [contributing guide](.github/CONTRIBUTING.md)
 
-<p align="center">⭐ If Mika saves you time, give it a star — it helps more people find it.</p>
+<p align="center"><a href="https://github.com/wangzan101/Mika"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/readme/star-card.en.dark.svg" /><img src="docs/media/readme/star-card.en.light.svg" width="640" alt="If Mika saves you time, give it a star — it helps more people find it." /></picture></a></p>
 
 ## Star History
 

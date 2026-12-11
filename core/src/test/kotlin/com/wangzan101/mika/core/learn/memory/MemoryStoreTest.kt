@@ -129,6 +129,67 @@ class MemoryStoreTest {
         assertFalse(s.revertPending(added.item.id)) // 已经生效
     }
 
+    /** 结果卡片上的「不要」,撤销令牌还在:撤销这次修改,原来批准的做法照旧生效。 */
+    @Test fun rejectPendingUndoesTheChangeWhileTheTokenIsValid() {
+        val s = store()
+        val added = s.add(MemoryKind.procedure, "点外卖先比价", emptyList(), said).getOrThrow()
+        assertTrue(s.approve(added.item.id))
+        val auto = MemorySource(type = "user_said", quote = "以后先看优惠券", conversationId = "c1", atMs = 2L)
+        val updated = s.update(added.item.id, "点外卖先看优惠券", emptyList(), auto).getOrThrow()
+        assertTrue(s.rejectPending(added.item.id, updated.undoToken))
+        val restored = s.items.value.single()
+        assertEquals("点外卖先比价", restored.content)
+        assertEquals(MemoryStatus.active, restored.status)
+    }
+
+    /** 重启过后撤销令牌失效:改已有做法的「不要」恢复原来那份,新做法的「不要」才是删除。 */
+    @Test fun rejectPendingAfterRestartRestoresTheApprovedProcedureOrDeletesANewOne() {
+        val p = FakePersistence()
+        val before = store(p)
+        val edited = before.add(MemoryKind.procedure, "点外卖先比价", emptyList(), said).getOrThrow()
+        before.approve(edited.item.id)
+        before.update(edited.item.id, "点外卖先看优惠券", emptyList(), said)
+        val fresh = before.add(MemoryKind.procedure, "订奶茶去冰", emptyList(), said).getOrThrow()
+
+        // 重启:同一个文件,新的存储,之前的撤销令牌都不认了
+        val s = store(p)
+        assertFalse(s.undo(edited.undoToken!!)); assertFalse(s.undo(fresh.undoToken!!))
+        assertTrue(s.rejectPending(edited.item.id, edited.undoToken))
+        val restored = s.items.value.first { it.id == edited.item.id }
+        assertEquals("点外卖先比价", restored.content)
+        assertEquals(MemoryStatus.active, restored.status)
+
+        assertTrue(s.rejectPending(fresh.item.id, fresh.undoToken))
+        assertEquals(listOf("点外卖先比价"), s.items.value.map { it.content })
+    }
+
+    /** 这条已经在别处批准生效:结果卡片上过时的「不要」不删它。 */
+    @Test fun rejectPendingLeavesAnApprovedProcedureAlone() {
+        val s = store()
+        val added = s.add(MemoryKind.procedure, "点外卖先比价", emptyList(), said).getOrThrow()
+        assertTrue(s.approve(added.item.id))
+        assertFalse(s.rejectPending(added.item.id, "expired"))
+        assertEquals(listOf(added.item.copy(status = MemoryStatus.active)), s.items.value)
+    }
+
+    /** 撤销令牌还有效、但已在设置页批准过:新增的不删,修改的不退回,批准后的内容照旧生效。 */
+    @Test fun rejectPendingKeepsAnApprovedChangeEvenWithAValidToken() {
+        val s = store()
+        val fresh = s.add(MemoryKind.procedure, "订奶茶去冰", emptyList(), said).getOrThrow()
+        assertTrue(s.approve(fresh.item.id))
+        assertFalse(s.rejectPending(fresh.item.id, fresh.undoToken))
+
+        val edited = s.add(MemoryKind.procedure, "点外卖先比价", emptyList(), said).getOrThrow()
+        assertTrue(s.approve(edited.item.id))
+        val updated = s.update(edited.item.id, "点外卖先看优惠券", emptyList(), said).getOrThrow()
+        assertEquals(MemoryStatus.pending, updated.item.status)
+        assertTrue(s.approve(edited.item.id))
+        assertFalse(s.rejectPending(edited.item.id, updated.undoToken))
+
+        assertEquals(setOf("订奶茶去冰", "点外卖先看优惠券"), s.items.value.map { it.content }.toSet())
+        assertTrue(s.items.value.all { it.status == MemoryStatus.active })
+    }
+
     /** 新条目的待批准没有旧内容:不能“恢复”,调用方仍按删除处理。 */
     @Test fun revertPendingRefusesANewPendingProcedure() {
         val s = store()
@@ -243,6 +304,43 @@ class MemoryStoreTest {
         val third = s.update(a.item.id, "丁", null, null).getOrThrow()
         s.forget(a.item.id).getOrThrow()
         assertFalse(s.undo(third.undoToken)) // 已忘掉的不会被更新撤销悄悄复活
+        assertTrue(s.items.value.isEmpty())
+    }
+
+    /** 新增之后又被改过:新增的撤销不能把后来的改动连同整条一起抹掉(和修改的撤销同一个规矩)。 */
+    @Test fun addUndoRefusedAfterLaterChange() {
+        val s = store()
+        val a = s.add(MemoryKind.fact, "甲", emptyList(), said).getOrThrow()
+        s.update(a.item.id, "乙", null, null).getOrThrow()
+        assertFalse(s.undo(a.undoToken)) // 之后又改过
+        assertEquals("乙", s.items.value.single().content)
+    }
+
+    /**
+     * 新做法批准后又被改成待批准:最早那张结果卡片上点「不要」,「新增」的令牌还有效。
+     * 和重启过后一样回到批准过的那份,不把整条删掉。
+     */
+    @Test fun staleRejectWithTheAddTokenKeepsTheApprovedProcedure() {
+        val s = store()
+        val added = s.add(MemoryKind.procedure, "点外卖先比价", emptyList(), said).getOrThrow()
+        assertTrue(s.approve(added.item.id))
+        val auto = MemorySource(type = "auto", quote = "以后先看优惠券", conversationId = "c1", atMs = 2L)
+        s.update(added.item.id, "点外卖先看优惠券", emptyList(), auto).getOrThrow()
+        assertEquals(MemoryStatus.pending, s.items.value.single().status)
+
+        assertTrue(s.rejectPending(added.item.id, added.undoToken))
+        val restored = s.items.value.single()
+        assertEquals("点外卖先比价", restored.content)
+        assertEquals(MemoryStatus.active, restored.status)
+    }
+
+    /** 新做法待批准时又被改过(没有旧内容可回):拿「新增」的令牌点「不要」仍是删除。 */
+    @Test fun rejectingAnEditedNewProcedureStillDeletesIt() {
+        val s = store()
+        val added = s.add(MemoryKind.procedure, "点外卖先比价", emptyList(), said).getOrThrow()
+        val auto = MemorySource(type = "auto", quote = "以后先看优惠券", conversationId = "c1", atMs = 2L)
+        s.update(added.item.id, "点外卖先看优惠券", emptyList(), auto).getOrThrow()
+        assertTrue(s.rejectPending(added.item.id, added.undoToken))
         assertTrue(s.items.value.isEmpty())
     }
 

@@ -268,6 +268,8 @@ class AgentLoop(
     @Volatile internal var cancelRequested = false
     /** 被插话撤掉请求的那一步;之后迟到的流式文字不再显示。 */
     @Volatile internal var interruptedStep = 0
+    /** 紧挨在回答之前那次调用随手写的正文(见 [AnswerCarry]);之后的调用没写正文就清掉。 */
+    @Volatile internal var carriedBody: String? = null
     /** 本对话之前几轮用户说的话,只给核查器理解追问;不含干活模型的任何东西。 */
     internal var earlierGoals: List<String> = emptyList()
     /** 本次运行的结局;判过结局后路线计数要用([noteOutcome])。 */
@@ -457,6 +459,7 @@ class AgentLoop(
         media.clear()
         gapsNudged = false
         interruptedStep = 0
+        carriedBody = null
         // 除用户原话以外的上下文都经它生成:统一外壳、统一预算
         ctx = ContextBuilder(ContextBudget.forWindow(model.capabilities.contextTokens), zone = zone)
         val (history, labels) = prepareHistory(opening)
@@ -732,6 +735,7 @@ class AgentLoop(
             emptyNudged = false
             leakNudged = false
             progressOnlyTurns = 0
+            carriedBody = narration?.takeIf(AnswerCarry::isBody)
             acted = true
             if (tools.verb(first.name) !in DISCUSSION_LOOKUP_VERBS) handsOn = true
             if (firstToolStep == null) firstToolStep = step

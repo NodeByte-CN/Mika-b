@@ -110,6 +110,8 @@ class EvalRunTest {
         testTasks.evalHooks.rememberMemory = args.getString("memory") == "on"
         testTasks.evalHooks.autoApproveSkillDrafts = args.getString("autoApproveSkills") == "true"
         testTasks.evalHooks.operatingPace = OperatingPace.parse(args.getString("evalPace")) ?: OperatingPace.FAST
+        // 网页交互题用的模拟网站(EvalSites):任务的浏览器才打得开
+        testTasks.evalHooks.webAssetLoaders = EvalSites.loaders(InstrumentationRegistry.getInstrumentation().context)
         val allowIrreversible = args.getString("evalAllowIrreversible") == "true"
         val prices = prices()
         val flags = SpeedFlags.parse(args.getString("evalFlags") ?: "none")
@@ -233,6 +235,7 @@ class EvalRunTest {
         testTasks.evalHooks.autoAnswer = { prompt, _ -> tasks.firstNotNullOfOrNull { t -> t.answers.entries.firstOrNull { it.key in prompt }?.value } }
         testTasks.evalHooks.maxSteps = tasks.mapNotNull { it.maxSteps }.maxOrNull()
         if (!waitFor(BUSY_WAIT_MS) { !DeviceTaskState.busy.value }) return group.map { it to harness("上一组任务一直没有收尾") }
+        runBlocking { EvalSites.clearStorage() }
 
         class Live(val task: EvalTask, val conversation: String, var run: TaskRun? = null, var t0: Long = 0, var tookOver: Boolean = false,
                    var timedOut: Boolean = false, var end: TaskState? = null, var wallMs: Long = 0, var failed: String? = null)
@@ -322,6 +325,7 @@ class EvalRunTest {
         testTasks.evalHooks.maxSteps = task.maxSteps
 
         if (!waitFor(BUSY_WAIT_MS) { !DeviceTaskState.busy.value }) return task to harness("上一个任务一直没有收尾")
+        runBlocking { EvalSites.clearStorage() }
         val prevConversation = DeviceTaskState.conversationId.value
         val t0 = System.currentTimeMillis()
         TaskService.start(context, task.goal, conversation)

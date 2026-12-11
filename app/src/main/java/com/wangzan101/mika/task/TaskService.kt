@@ -305,7 +305,10 @@ class TaskService : Service() {
         keeper.close(KeptPageClose.AppExit)
         getSystemService(NotificationManager::class.java).cancel(ID_KEPT)
         if (center.runs().isNotEmpty()) {
+            // 这些任务等不到回答了:它们等用户时发的「需要你」通知一并撤掉
+            clearStaleAttention(this)
             // 标中断后当场善后(定时窗口、补送、告知、写进对话):进程还在,不等下次启动;用 App 级作用域,服务没了也做完
+            // 还在排队、没开始的定时运行不标中断(见 RunStore.interruptUnfinished),下面 recoverAfterServiceStop 按排队重派或交代「未能启动」
             center.store.interruptUnfinished()
             val app = application as com.wangzan101.mika.MikaApp
             center.runs().forEach { r -> r.workflowAttemptId?.let(app::workflowInterrupted) }
@@ -331,6 +334,24 @@ class TaskService : Service() {
             nm.deleteNotificationChannel(OLD_CHANNEL_RESULT)
             CHANNEL_IMPORTANCE.forEach { (id, importance) -> nm.createNotificationChannel(NotificationChannel(id, names.getValue(id), importance)) }
         }
+
+        /**
+         * 进程或任务服务没了之后,把任务等用户时发的「需要你」通知撤掉:任务已经不在,通知上的「回复」「同意」等按钮点了没有反应,
+         * 留着会让人以为任务还在等自己。正常收尾时由任务自己撤(见运行结束时撤 `ID_ATTENTION` 的那一段),进程被杀就轮不到它。
+         * 同一频道上没按钮的不动:回锁提醒和「请手动解锁」的提示要一直留到用户处理。
+         */
+        internal fun clearStaleAttention(context: Context) = runCatching {
+            val nm = context.getSystemService(NotificationManager::class.java)
+            nm.activeNotifications.filter { staleAttention(it.notification.channelId, it.notification.actions?.isNotEmpty() == true) }
+                .forEach { nm.cancel(it.tag, it.id) }
+        }
+
+        /**
+         * 这条通知是不是任务等用户时发的「需要你」通知:按频道和按钮认,不按编号(各任务的编号不同,见 [SLOT_STRIDE])。
+         * **约定**:[CHANNEL_ATTENTION] 上带按钮的通知都属于某个在等用户的运行,进程重启(做运行善后时,见 [RunRecovery.recover])
+         * 或任务服务销毁时都被当成残留撤掉。要在这个频道上发跨进程也该留着的带按钮通知,得换频道或改这里的判断。
+         */
+        internal fun staleAttention(channel: String?, hasActions: Boolean) = channel == CHANNEL_ATTENTION && hasActions
 
         internal fun openApp(context: Context, threadId: String? = null): PendingIntent = PendingIntent.getActivity(
             context, threadId?.hashCode() ?: 0, openAppIntent(context, threadId),

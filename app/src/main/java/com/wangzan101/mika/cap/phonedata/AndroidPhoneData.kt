@@ -35,7 +35,8 @@ class AndroidPhoneData(
         kind.startsWith("health") -> Access.Health
         kind == "media" -> Access.Media
         kind == "location" -> Access.Location
-        kind == "app_usage" -> Access.Usage
+        kind == "app_usage" || kind == "app_storage" -> Access.Usage
+        kind == "apps" -> Access.Apps
         kind == "device_status" -> Access.Phone
         kind == "system_setting" -> Access.Settings
         else -> Access.None
@@ -50,8 +51,8 @@ class AndroidPhoneData(
         } catch (e: CancellationException) {
             throw e
         } catch (e: SecurityException) {
-            // 授权可能刚被系统收回:再补一次、再试一次;仍不行就如实报
-            if (access == Access.None || !shell.ensure(access)) throw e
+            // 授权可能刚被系统或用户收回(之前「补过了」的记录已过时):不信记录再补一次、再试一次;仍不行就如实报
+            if (access == Access.None || !shell.ensure(access, recheck = true)) throw e
             ensureActive()
             block()
         }
@@ -71,6 +72,7 @@ class AndroidPhoneData(
             "device_status" -> device.status()
             "location" -> device.location()
             "app_usage" -> device.usage(args)
+            "app_storage" -> device.storage(args)
             "apps" -> device.apps(args)
             "system_setting" -> device.settingRead(args)
             "notifications" -> notices.read(args)
@@ -111,5 +113,5 @@ class AndroidPhoneData(
     suspend fun grantAll(): List<String> = withContext(Dispatchers.IO) { shell.ensureAll() }
 
     /** 设置页显示:每组是否已有全部权限。 */
-    fun status(): Map<String, Boolean> = Access.entries.filter { it != Access.None }.associate { a -> a.name to a.permissions.all(shell::has) }
+    fun status(): Map<String, Boolean> = Access.entries.filter { it != Access.None }.associate { a -> a.name to shell.permissionsOf(a).all(shell::has) }
 }

@@ -315,7 +315,9 @@ class MikaApp : Application(), WebOwner, SandboxOwner, TaskEnvironment.Owner, Ph
         }, conversations, scope, records = com.wangzan101.mika.record.RunStore(app).reader(), label = labels::label,
             appLabel = { com.wangzan101.mika.task.ConfirmationNotifier.appLabel(app, it) },
             languageTag = { com.wangzan101.mika.i18n.AppLanguage.resolved(app).tag },
-            scheduledLocalChannel = localChannel(scheduled = true))
+            scheduledLocalChannel = localChannel(scheduled = true),
+            // 上个进程里任务等用户时发的「需要你」通知:任务已经不在,一并撤掉
+            clearStaleNotices = { TaskService.clearStaleAttention(app) })
     }
 
     /** 站点登记表(登录过的网站等):设置页和标签池共用。 */
@@ -771,6 +773,8 @@ class MikaApp : Application(), WebOwner, SandboxOwner, TaskEnvironment.Owner, Ph
         // 最先装上:之后的启动工作出错也有记录;顺带补记系统记下的上次退出(ANR、native 崩溃、低内存),数一下是不是连着崩
         t.step("log init") { MikaLog.init(filesDir) }
         t.step("crash guard") { com.wangzan101.mika.diag.CrashGuard.install(this) }
+        // 发给模型的图一律转 JPEG:哪条路径没传编码器也用这一个(见 ModelImage.installed)
+        com.wangzan101.mika.core.screen.vision.ModelImage.installed = com.wangzan101.mika.media.BitmapImageOps
         // 环形日志定期落盘(没有新的就不写)
         scope.launch(Dispatchers.IO) {
             while (true) {

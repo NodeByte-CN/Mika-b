@@ -11,6 +11,9 @@ import com.wangzan101.mika.core.screen.observation.Place
 import com.wangzan101.mika.core.learn.skills.PersonalSkill
 import com.wangzan101.mika.core.learn.skills.SkillDrafter
 import com.wangzan101.mika.core.learn.skills.SkillStatus
+import com.wangzan101.mika.core.learn.replay.ROUTE_DISABLED_STATE
+import com.wangzan101.mika.core.learn.replay.Route
+import com.wangzan101.mika.core.learn.replay.RouteStore
 import com.wangzan101.mika.settings.MemorySwitches
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.runBlocking
@@ -51,8 +54,8 @@ class SedimentationWiringTest {
         return ev
     }
 
-    private fun learning(skills: MapSkills, learn: Boolean, autoApprove: Boolean = false, model: TextModel = TextModel(draftMd)) =
-        RunLearning(MemorySwitches(learnSkills = learn), null, skills, GuideCatalog.withPersonal(catalog, skills), null, SkillDrafter(model), { "draft-1" }, autoApprove)
+    private fun learning(skills: MapSkills, learn: Boolean, autoApprove: Boolean = false, model: TextModel = TextModel(draftMd), routes: RouteStore? = null) =
+        RunLearning(MemorySwitches(learnSkills = learn), null, skills, GuideCatalog.withPersonal(catalog, skills), null, SkillDrafter(model), { "draft-1" }, autoApprove, routes = routes)
 
     private fun after(ev: List<RunEvent>, end: TaskState = TaskState.Succeeded("ok"), outcome: RunOutcome = RunOutcome.Done) = RunAftermath(
         "c1", "run-1", "给老妈发微信", end, emptyList(), emptyList(), emptyList(), tools, knownTools(), events = { ev }, outcome = outcome,
@@ -231,5 +234,28 @@ class SedimentationWiringTest {
         assertEquals(listOf("verifier_rejected"), skills.get("wechat-msg")!!.outcomes)
         assertEquals(SkillStatus.suspended, skills.get("wechat-msg")!!.status)
         assertEquals("wechat-msg", notes.skillNotes.single().suspended)
+    }
+
+    /** 一条办成过、已停用的路线,放在内存里的仓库。 */
+    private class SavedRoutes(vararg routes: Route) : RouteStore {
+        private val saved = routes.associateBy { it.id }.toMutableMap()
+        override fun all(): List<Route> = saved.values.toList()
+        override fun put(route: Route) { saved[route.id] = route }
+        override fun remove(id: String) { saved.remove(id) }
+        override fun clear() = Unit
+        override fun count() = saved.size
+    }
+
+    // 回放时路线被停用了:结果卡片下提示一句,带上路线的编号(「恢复」「删除」按它找到这条路线)
+    @Test fun disabledRouteIsNotedOnTheResultCard() {
+        val route = Route("r1", "在备忘录里写{1}", 1, listOf("com.notes"), emptyMap(), emptyList(), disabled = true, lastUsedMs = 0, title = "写备忘录")
+        val stated = listOf(RunEvent.State(60, ROUTE_DISABLED_STATE, "r1"))
+        val notes = runBlocking { learning(MapSkills(), learn = false, routes = SavedRoutes(route)).learn(after(events(extra = stated))) }
+        val note = notes.skillNotes.single()
+        assertEquals("这条操作路线多次对不上,已自动停用:写备忘录", note.text)
+        assertEquals("r1", note.route)
+        // 路线已经不在了(用户删掉过):不再提示
+        val gone = runBlocking { learning(MapSkills(), learn = false, routes = SavedRoutes()).learn(after(events(extra = stated))) }
+        assertTrue(gone.skillNotes.isEmpty())
     }
 }

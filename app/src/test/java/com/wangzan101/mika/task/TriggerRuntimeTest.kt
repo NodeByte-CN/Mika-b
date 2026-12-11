@@ -7,6 +7,7 @@ import com.wangzan101.mika.core.run.RunPhase
 import com.wangzan101.mika.core.run.StoredRun
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -55,5 +56,36 @@ class TriggerRuntimeTest {
         assertEquals("unverified", written.status)
         assertEquals(message, written.outcome)
         assertEquals("看天气", written.userText)
+    }
+
+    // 重启恢复时:这个时段派出去的那次任务还排着队、一次都没开始执行 → 重新派发,不当成结果不明
+    @Test fun onlyARunStillQueuedBeforeItStartedIsRestarted() {
+        val queued = StoredRun(RunId("run-queued"), thread, "看天气", RunPhase.Queued, triggerWindowKey = key)
+        assertEquals(queued.id, neverStartedScheduledRun(listOf(queued), key)?.id)
+
+        // 开跑过的、善后已标中断的照旧按结果不明交代;别的计划、账本里没有记录的也一样
+        assertNull(neverStartedScheduledRun(listOf(queued.copy(phase = RunPhase.Running)), key))
+        assertNull(neverStartedScheduledRun(listOf(queued.copy(phase = RunPhase.Interrupted)), key))
+        assertNull(neverStartedScheduledRun(listOf(queued.copy(triggerWindowKey = "plan:other")), key))
+        assertNull(neverStartedScheduledRun(emptyList(), key))
+    }
+
+    // 派发到任务服务登记之间进程被杀:交接记录已在盘上,恢复时按排队重派(不报结果待确认);
+    // 首次派发、条件计划的动作派发、重启后重派都是同一条记录,任务服务登记新运行时同一次写盘替下它
+    @Test fun handoffSurvivesAKillBeforeRegistrationAndIsReplacedWhenTheRunRegisters() {
+        val file = tmp.newFolder().resolve("runs.json")
+        FileRunStateStore(file).save(triggerHandoff(key, thread, "看天气", epoch = 3))
+
+        val afterKill = FileRunStateStore(file)
+        val pending = neverStartedScheduledRun(afterKill.all(), key)
+        assertEquals(RunId("trigger-handoff:$key"), pending?.id)
+        assertEquals(3L, pending?.epoch)
+
+        val center = TaskRegistry({ ParallelLimit(2, null) }, { it }, { "run:$it" }, store = afterKill) { c, _ -> c }
+        center.tryStart(thread, "看天气", queueInConversation = true, triggerWindowKey = key)
+
+        val reopened = FileRunStateStore(file).all()
+        assertEquals(listOf(RunId("run:$thread")), reopened.filter { it.triggerWindowKey == key }.map { it.id })
+        assertNull(neverStartedScheduledRun(reopened, key))
     }
 }

@@ -100,10 +100,12 @@ fun DeviceAccessSection(settings: DeviceAccessSettings, localTasks: Boolean = fa
         val deviceSecure = runCatching { context.getSystemService(KeyguardManager::class.java)?.isDeviceSecure }.getOrNull() ?: true
         // 安卓 13 以下设了锁屏密码:锁屏时输不了凭据,如实说明,不让存用不上的凭据(已存的仍可清除)
         val unsupported = deviceSecure && !CredentialUnlock.supported()
-        val missingRequiredCredential = unlockEnabled && deviceSecure && config.kind == null && !config.blocked && !unsupported
+        // 两个占位各记各的:这里显示的是本组开关自己的占位。远程占位挡不着本机任务,本机占位也不挡远程
+        val blocked = if (localTasks) config.localBlocked else config.blocked
+        val missingRequiredCredential = unlockEnabled && deviceSecure && config.kind == null && !blocked && !unsupported
         val subtitle = when {
             unsupported -> R.string.device_access_unlock_unsupported
-            config.blocked -> R.string.device_access_blocked
+            blocked -> R.string.device_access_blocked
             config.kind == CredentialKind.Pin -> R.string.device_access_pin_saved
             config.kind == CredentialKind.Password -> R.string.device_access_password_saved
             missingRequiredCredential -> R.string.device_access_credential_required
@@ -112,7 +114,7 @@ fun DeviceAccessSection(settings: DeviceAccessSettings, localTasks: Boolean = fa
         ListRow(
             MikaIcons.Key, stringResource(R.string.device_access_credential), stringResource(subtitle),
             tone = when {
-                config.blocked && !unsupported -> TileTone.Bad
+                blocked && !unsupported -> TileTone.Bad
                 missingRequiredCredential || unsupported -> TileTone.Warn
                 else -> TileTone.Neutral
             },

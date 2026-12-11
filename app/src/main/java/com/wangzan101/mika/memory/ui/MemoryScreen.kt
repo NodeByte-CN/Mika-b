@@ -1,5 +1,7 @@
 package com.wangzan101.mika.memory.ui
 
+import androidx.compose.ui.platform.LocalContext
+import com.wangzan101.mika.MikaApp
 import com.wangzan101.mika.i18n.ClockFormat
 import com.wangzan101.mika.R
 import com.wangzan101.mika.i18n.tr
@@ -80,10 +82,11 @@ private val KIND_NAMES get() = listOf(tr(R.string.memory_fact), tr(R.string.memo
 
 private enum class MemoryDataPage { Home, WebSites, Routes }
 
-/** 记忆和个人技能的首次加载会读盘解密。 */
+/** 「记忆与数据」页的 VM 只在这里构造(设置入口和个人页共用)。记忆和个人技能的首次加载会读盘解密。 */
 @Composable
 internal fun rememberMemoryViewModel(runtime: MemoryRuntime): State<MemoryViewModel?> {
     val scope = rememberCoroutineScope()
+    val app = LocalContext.current.applicationContext as MikaApp
     return produceState<MemoryViewModel?>(null, runtime) {
         value = withContext(Dispatchers.IO) {
             val bundled = GuideCatalog.loadBundled()
@@ -94,6 +97,7 @@ internal fun rememberMemoryViewModel(runtime: MemoryRuntime): State<MemoryViewMo
                 runnableScripts = bundled.runnableScripts(),
                 appDrafts = runtime.appKnowledge(),
                 builtinSkillNames = bundled.items.map { it.name }.toSet(),
+                onSkillRetired = { app.teach.forget(it) },
                 taskMemory = runtime.taskMemory(),
             )
         }

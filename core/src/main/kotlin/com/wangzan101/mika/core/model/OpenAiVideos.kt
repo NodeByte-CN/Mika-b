@@ -68,6 +68,7 @@ object OpenAiVideos : VideoBackend {
 
     override fun create(endpoint: VideoEndpoint): VideoModel = OpenAiVideosModel(
         endpoint.baseUrl, endpoint.apiKey, endpoint.model, capabilities(endpoint.model), endpoint.http, endpoint.headers,
+        keySupplier = endpoint.nextKey, keyLedger = endpoint.keyLedger,
     )
 }
 
@@ -84,8 +85,12 @@ class OpenAiVideosModel(
     private val headers: Map<String, String> = emptyMap(),
     private val pollMs: Long = 5_000,
     private val timeoutMs: Long = 30 * 60_000,
+    private val keySupplier: (() -> String?)? = null,
+    /** 每把密钥的结果交给密钥池记账:被拒(429/401/403)带上 HTTP 状态码,用成功了报一声(见 [KeyLedger])。 */
+    private val keyLedger: KeyLedger? = null,
 ) : VideoModel {
     override val name: String get() = model
+    private fun resolveKey(): String = keySupplier?.invoke()?.takeIf { it.isNotBlank() } ?: apiKey
     private val root = baseUrl.trimEnd('/')
     private val json = Json { ignoreUnknownKeys = true }
     private val jsonType = "application/json".toMediaType()
@@ -94,28 +99,34 @@ class OpenAiVideosModel(
     override suspend fun generate(request: VideoRequest, onProgress: suspend (VideoJobStage) -> Unit): VideoOutput {
         if (request.prompt.isBlank()) throw VideoModelError.Unsupported("prompt is empty")
         val seconds = OpenAiVideos.seconds(request.durationSec)
-        val jobId = submit(request, seconds)
+        // 任务建好之后查询、下载、取消都用提交时那把密钥:换一把去查,服务商认的不是同一个任务
+        val submitted = submit(request, seconds)
+        val jobId = submitted.jobId
         val done = try {
             onProgress(VideoJobStage.Submitted)
-            withTimeoutOrNull(timeoutMs) { poll(jobId, onProgress) }
+            withTimeoutOrNull(timeoutMs) { poll(jobId, submitted.key, onProgress) }
         } catch (e: CancellationException) {
-            abandon(jobId); throw e
+            abandon(jobId, submitted.key); throw e
         } catch (e: Exception) {
-            if (e !is VideoModelError.Failed && e !is VideoModelError.Timeout) abandon(jobId)
+            if (e !is VideoModelError.Failed && e !is VideoModelError.Timeout) abandon(jobId, submitted.key)
             throw e
         }
         if (done == null) {
-            abandon(jobId)
+            abandon(jobId, submitted.key)
             throw VideoModelError.Timeout("video job did not finish within ${timeoutMs / 60_000} minutes")
         }
         val durationMs = seconds * 1000L
         val link = done.url?.let { absolute(it) }
         if (link != null && link.host != root.toHttpUrlOrNull()?.host) return VideoOutput(url = link.toString(), jobId = jobId, durationMs = durationMs)
         // 同一网关的链接可能要鉴权:带 Key 自己下
-        return VideoOutput(bytes = download(link?.toString() ?: "$root/videos/$jobId/content"), jobId = jobId, durationMs = durationMs)
+        return VideoOutput(bytes = download(link?.toString() ?: "$root/videos/$jobId/content", submitted.key), jobId = jobId, durationMs = durationMs)
     }
 
-    private suspend fun submit(request: VideoRequest, seconds: Int): String {
+    /**
+     * 提交:密钥池里的一把被拒(429/401/403)时记账并换下一把重发;网络断开、提交结果不确定([VideoModelError.Unconfirmed])
+     * 不是密钥的事,照旧抛,不让上层当作没提交而重发。
+     */
+    private suspend fun submit(request: VideoRequest, seconds: Int): Submitted = withKeyRotationOnFailure(::resolveKey, keyLedger) { key ->
         val size = OpenAiVideos.size(request.aspect, request.resolution)
         val first = request.firstFrame
         val body = if (first == null) buildJsonObject {
@@ -135,7 +146,7 @@ class OpenAiVideosModel(
                 .build()
         }
         val req = Request.Builder().url("$root/videos").withHeaders(headers)
-            .headerOrReject("Authorization", "Bearer $apiKey").post(body).build()
+            .headerOrReject("Authorization", "Bearer ${key.orEmpty()}").post(body).build()
         val r = try {
             HttpSupport.execute(submitHttp, req)
         } catch (e: ModelError.Network) {
@@ -145,18 +156,21 @@ class OpenAiVideosModel(
         }
         if (r.status !in 200..299) throw ModelHttp.openAiError(r.status, r.retryAfter, r.body, model)
         val o = parse(r.body)
-        return str(o, "id") ?: throw VideoModelError.BadResponse("no video id")
+        Submitted(str(o, "id") ?: throw VideoModelError.BadResponse("no video id"), key.orEmpty())
     }
+
+    /** 建好的任务和建它用的那把密钥。 */
+    private class Submitted(val jobId: String, val key: String)
 
     private class Done(val url: String?)
 
-    private suspend fun poll(jobId: String, onProgress: suspend (VideoJobStage) -> Unit): Done {
+    private suspend fun poll(jobId: String, key: String, onProgress: suspend (VideoJobStage) -> Unit): Done {
         var last = VideoJobStage.Submitted
         var errors = 0
         while (true) {
             delay(pollMs)
             val r = try {
-                HttpSupport.execute(http, video(jobId).get().build())
+                HttpSupport.execute(http, video(jobId, key).get().build())
             } catch (e: ModelError) {
                 if (e.transient() && ++errors <= MAX_POLL_ERRORS) continue
                 throw e
@@ -192,9 +206,9 @@ class OpenAiVideosModel(
         return link.toHttpUrlOrNull() ?: base.resolve(link)
     }
 
-    private suspend fun download(url: String): ByteArray {
+    private suspend fun download(url: String, key: String): ByteArray {
         val req = Request.Builder().url(url).withHeaders(headers)
-            .headerOrReject("Authorization", "Bearer $apiKey").get().build()
+            .headerOrReject("Authorization", "Bearer $key").get().build()
         return try {
             withContext(Dispatchers.IO) {
                 http.newCall(req).execute().use { resp ->
@@ -221,14 +235,14 @@ class OpenAiVideosModel(
         }
     }
 
-    private suspend fun abandon(jobId: String) {
+    private suspend fun abandon(jobId: String, key: String) {
         withContext(NonCancellable) {
-            withTimeoutOrNull(5_000L) { runCatching { HttpSupport.execute(http, video(jobId).delete().build()) } }
+            withTimeoutOrNull(5_000L) { runCatching { HttpSupport.execute(http, video(jobId, key).delete().build()) } }
         }
     }
 
-    private fun video(jobId: String): Request.Builder = Request.Builder().url("$root/videos/$jobId")
-        .withHeaders(headers).headerOrReject("Authorization", "Bearer $apiKey")
+    private fun video(jobId: String, key: String): Request.Builder = Request.Builder().url("$root/videos/$jobId")
+        .withHeaders(headers).headerOrReject("Authorization", "Bearer $key")
 
     private fun parse(body: String): JsonObject =
         runCatching { json.parseToJsonElement(body).jsonObject }.getOrElse { throw VideoModelError.BadResponse("bad video response") }

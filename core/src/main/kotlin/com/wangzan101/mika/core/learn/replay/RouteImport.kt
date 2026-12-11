@@ -30,7 +30,7 @@ object RouteImport {
 
     /** 导出:自己的使用记录(成功/失误计数、停用、最近使用时间)不带出去。 */
     fun export(route: Route): RouteShare = RouteShare.of(
-        route.copy(successes = 0, consecutiveMisses = 0, missStep = null, disabled = false, lastUsedMs = 0L),
+        route.copy(successes = 0, consecutiveMisses = 0, missStep = null, consecutiveBlocked = 0, blockedStep = null, disabled = false, lastUsedMs = 0L),
         displayName(route),
     )
 
@@ -59,7 +59,7 @@ object RouteImport {
 
     /** 收下时存成本机的一条:新编号、名字取分享标题、使用记录从零开始。 */
     fun toLocal(share: RouteShare, id: String, nowMs: Long, title: String = share.title): Route = share.route.copy(
-        id = id, title = title, successes = 0, consecutiveMisses = 0, missStep = null, disabled = false, lastUsedMs = nowMs,
+        id = id, title = title, successes = 0, consecutiveMisses = 0, missStep = null, consecutiveBlocked = 0, blockedStep = null, disabled = false, lastUsedMs = nowMs,
     )
 
     /** 覆盖时 [route] 使用确认框里那条路线的编号,沿用那条路线的使用记录。 */

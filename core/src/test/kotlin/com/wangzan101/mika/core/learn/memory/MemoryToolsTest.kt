@@ -740,6 +740,23 @@ class MemoryToolsTest {
         assertTrue(d.savedChanges.isEmpty())
     }
 
+    // 两条记忆都含「上海」:按这个词搜得到两条(以前一条都搜不到),再按更具体的词收窄,就能删掉用户指的那条
+    @Test fun searchFindsEveryMemorySharingTheWordSoEditsCanTargetOne() {
+        val store = memStore()
+        val home = store.add(MemoryKind.fact, "用户住在上海张江", emptyList(), MemorySource("manual", atMs = 1)).getOrThrow().item
+        val food = store.add(MemoryKind.preference, "用户喜欢上海菜", emptyList(), MemorySource("manual", atMs = 1)).getOrThrow().item
+        val said = "把那条关于住址的记忆删掉"
+        val d = dispatcher(store, UserUtterances().apply { add(said) })
+
+        val shared = d.search("上海")["memories"]!!.jsonArray.map { it.jsonObject.s("id") }
+        assertEquals(setOf(home.id, food.id), shared.toSet())
+        val address = d.search("住在上海")["memories"]!!.jsonArray.map { it.jsonObject.s("id") }
+        assertEquals(listOf(home.id), address)
+
+        assertEquals("true", d.run("memory_edit", editArgs("delete", home.id, said)).s("ok"))
+        assertEquals(listOf(food), store.items.value)
+    }
+
     @Test fun multipleCandidatesNeedExactIdInCurrentQuote() {
         val store = memStore()
         val first = store.add(MemoryKind.fact, "用户家住浦东", listOf("住址"), MemorySource("manual", atMs = 1)).getOrThrow().item

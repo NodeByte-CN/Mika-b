@@ -275,8 +275,11 @@ fun normalizedCalendarTimes(times: List<String>): List<String> {
 /**
  * 修改下次时间时,日历计划把被挪的那个钟点(当前下次时间对应的钟点)换成新钟点,其他钟点保留;
  * 对不上任何钟点时,只有一个钟点就换掉它,有多个就都保留、加上新钟点。保存与预览必须共用这份转换。
+ * 开关:用户暂停的计划改完还是暂停,要再跑得另外恢复([TriggerEngine.setEnabled]);跑完被认领时自动关掉的一次性计划
+ * (这次时段已经记过账,见 [slotTaken],用户关不了这种计划,见 [canToggle])改了时间就是要再来一次,重新打开。
+ * [windows] 是执行账本,用来区分这两种「关着」。
  */
-fun TriggerDefinition.rescheduledTo(nextAtMs: Long): TriggerDefinition {
+fun TriggerDefinition.rescheduledTo(nextAtMs: Long, windows: List<TriggerWindow>): TriggerDefinition {
     val local = calendarZone?.let { zone ->
         CALENDAR_CLOCK.format(Instant.ofEpochMilli(nextAtMs).atZone(ZoneId.of(zone)))
     }
@@ -290,8 +293,15 @@ fun TriggerDefinition.rescheduledTo(nextAtMs: Long): TriggerDefinition {
     } ?: clocks.singleOrNull()
     val times = if (calendarTime == null) emptyList()
         else normalizedCalendarTimes(listOfNotNull(local) + (clocks - setOfNotNull(moved)))
-    return copy(nextAtMs = nextAtMs, enabled = true, calendarTime = times.firstOrNull(), calendarTimes = times)
+    return copy(nextAtMs = nextAtMs, enabled = enabled || slotTaken(windows), calendarTime = times.firstOrNull(), calendarTimes = times)
 }
+
+/**
+ * 模型 edit 改完之后的开关,和 [rescheduledTo] 同一规则:edit 本身不拨开关(开 / 关只走 pause / resume),
+ * 用户暂停的仍暂停;跑完被认领时自动关掉的一次性计划([original] 这次时段已记过账)改了时间就重新打开。
+ */
+fun TriggerDefinition.reopenedIfRanAndMoved(original: TriggerDefinition, windows: List<TriggerWindow>): TriggerDefinition =
+    if (!enabled && nextAtMs != original.nextAtMs && original.slotTaken(windows)) copy(enabled = true) else this
 
 /** 编辑/创建时预览:首个不早于 [afterMs] 的触发也计入,再按计划自身的时区与重复规则递进。 */
 fun upcoming(def: TriggerDefinition, afterMs: Long, count: Int): List<Long> {
@@ -352,7 +362,7 @@ class TriggerEngine(private val store: TriggerStore, private val scheduleAlarm: 
 
     /**
      * 暂停或恢复 [id];没有这个计划、或要恢复的计划这一次的时段已经记过账([slotTaken],认领过的一次性计划)时不改,返回 false:
-     * 恢复了也不会再跑,要再跑用改时间或立即执行(计划页对这种计划也不给开关)。
+     * 恢复了也不会再跑,要再跑用改时间(会重新打开,见 [rescheduledTo])或立即执行(计划页对这种计划也不给开关)。
      */
     fun setEnabled(id: String, enabled: Boolean, nowMs: Long): Boolean {
         val trigger = store.get(id) ?: return false

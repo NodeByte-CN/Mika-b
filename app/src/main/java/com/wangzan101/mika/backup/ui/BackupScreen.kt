@@ -1,6 +1,7 @@
 package com.wangzan101.mika.backup.ui
 
 import android.net.Uri
+import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
@@ -26,6 +27,7 @@ import com.wangzan101.mika.backup.BackupEngine
 import com.wangzan101.mika.backup.BackupException
 import com.wangzan101.mika.backup.BackupFromNewerAppException
 import com.wangzan101.mika.backup.BackupManifest
+import com.wangzan101.mika.backup.BackupTooLargeException
 import com.wangzan101.mika.ui.components.GroupCard
 import com.wangzan101.mika.ui.components.GroupLabel
 import com.wangzan101.mika.ui.components.ListRow
@@ -96,10 +98,14 @@ fun BackupScreen(onBack: () -> Unit) {
         scope.launch {
             busy = true
             status = null
+            var destinationOpened = false
             try {
                 val manifest = withContext(Dispatchers.IO) {
-                    context.contentResolver.openOutputStream(uri)?.use { engine.export(it) }
-                        ?: throw IOException("Could not open the file")
+                    engine.export {
+                        context.contentResolver.openOutputStream(uri)
+                            ?.also { destinationOpened = true }
+                            ?: throw IOException("Could not open the file")
+                    }
                 }
                 val skipped = manifest.skippedProviderKeys.size + manifest.skippedPrefs.values.sumOf { it.size }
                 status = if (skipped > 0) {
@@ -107,9 +113,19 @@ fun BackupScreen(onBack: () -> Unit) {
                 } else {
                     context.getString(R.string.backup_exported, manifest.entries.size)
                 }
-            } catch (_: Exception) {
-                runCatching { context.contentResolver.delete(uri, null, null) }
-                status = context.getString(R.string.backup_export_failed)
+            } catch (e: Exception) {
+                // 打开过就可能留下写了一半的 ZIP，删掉；没打开过时，用户新建的文件是文件选择器建好的 0 字节空文件，
+                // 也删掉，免得文件夹里留个空 .zip；非空的是用户选来覆盖的旧备份，原样留着
+                withContext(Dispatchers.IO) {
+                    if (destinationOpened || isEmptyDocument(context, uri)) {
+                        runCatching { context.contentResolver.delete(uri, null, null) }
+                    }
+                }
+                status = if (e is BackupTooLargeException) {
+                    context.getString(R.string.backup_export_too_large, e.limitBytes / (1024 * 1024))
+                } else {
+                    context.getString(R.string.backup_export_failed)
+                }
             } finally {
                 busy = false
             }
@@ -237,8 +253,17 @@ fun BackupRestoredDialog(manifest: BackupManifest, onCloseApp: () -> Unit) {
     )
 }
 
-/** 导入出错时给用户看的一句话：备份来自更新的 Mika 时给本地化提示，其余沿用引擎的说明。 */
+/** 导入出错时给用户看的一句话：备份来自更新的 Mika、超过大小上限时给本地化提示，其余沿用引擎的说明。 */
 private fun backupErrorText(context: android.content.Context, e: BackupException): String = when (e) {
     is BackupFromNewerAppException -> context.getString(R.string.backup_from_newer_app)
+    is BackupTooLargeException -> context.getString(R.string.backup_import_too_large, e.limitBytes / (1024 * 1024))
     else -> e.message ?: context.getString(R.string.backup_import_failed)
 }
+
+/** [uri] 指向的文件是 0 字节（查不到大小时当作非空，不删）。 */
+private fun isEmptyDocument(context: android.content.Context, uri: Uri): Boolean =
+    runCatching {
+        context.contentResolver.query(uri, arrayOf(OpenableColumns.SIZE), null, null, null)?.use { c ->
+            c.moveToFirst() && !c.isNull(0) && c.getLong(0) == 0L
+        }
+    }.getOrNull() == true

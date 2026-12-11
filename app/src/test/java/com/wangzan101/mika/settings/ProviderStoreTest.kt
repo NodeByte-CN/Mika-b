@@ -574,6 +574,77 @@ class ProviderStoreTest {
     }
 
     /**
+     * 被上游拒绝(401)的 Key 报给界面:服务商详情据此标出它。重新启用后它回到轮换里;
+     * 把它移除再加回来(重新保存)也一样。多把 Key 时被拒的那把之后不再发出,由另一把接手。
+     */
+    @Test fun rejectedKeyIsReportedAndRejoinsAfterEnablingItAgain() = runTest {
+        val server = MockWebServer().also { it.start() }
+        try {
+            val s = ProviderStore(tmp.root, AesGcmKeyCipher { key }, userAgent = "Mika/1.2.3")
+            val c = cfg("auth-again").copy(baseUrl = server.url("/v1").toString().trimEnd('/'))
+            s.saveAsMain(c, "sk-bad, sk-good")
+            val pid = s.list().first { it.id == c.id }.providerId
+            val m = s.modelForConfig(c.id)!!
+            val ask = listOf(Message(Role.User, listOf(Part.Text("hi")), Author.Mika))
+            fun unauthorized() = MockResponse().setResponseCode(401).setBody("""{"error":{"message":"bad key"}}""")
+            fun ok() = MockResponse().setHeader("Content-Type", "application/json")
+                .setBody("""{"choices":[{"message":{"content":"hi"}}]}""")
+            /** 取回接下来 [count] 次请求各自用的 Key。 */
+            fun sentKeys(count: Int): List<String> =
+                (1..count).map { server.takeRequest(2, TimeUnit.SECONDS)!!.getHeader("Authorization")!!.removePrefix("Bearer ") }
+            try {
+                // 第一把被 401 拒掉,换第二把成功:两次请求各用一把
+                server.enqueue(unauthorized())
+                server.enqueue(ok())
+                m.complete("s", ask, emptyList())
+                val (rejectedKey, spare) = sentKeys(2)
+                assertEquals(setOf("sk-bad", "sk-good"), setOf(rejectedKey, spare))
+                assertEquals(setOf(rejectedKey), s.rejectedProviderKeys.value[pid])
+
+                // 被拒的那把之后不再发出:再请求两次,都用另一把
+                server.enqueue(ok())
+                server.enqueue(ok())
+                m.complete("s", ask, emptyList())
+                m.complete("s", ask, emptyList())
+                assertEquals(listOf(spare, spare), sentKeys(2))
+
+                // 重新启用后两把都回到轮换里;池是全进程共用的,别的测试留下的被拒 Key 不在这家的名单里
+                s.reactivateProviderKeys(pid)
+                assertEquals(emptySet<String>(), s.rejectedProviderKeys.value[pid].orEmpty())
+                server.enqueue(ok())
+                server.enqueue(ok())
+                m.complete("s", ask, emptyList())
+                m.complete("s", ask, emptyList())
+                assertEquals(setOf(rejectedKey, spare), sentKeys(2).toSet())
+            } finally {
+                KeyPoolManager.shared.reset(pid)
+            }
+        } finally {
+            server.shutdown()
+        }
+    }
+
+    /** 把被拒的 Key 移除再加回来(界面上重新保存 Key 的做法):它重新入池,不再算被拒绝。 */
+    @Test fun removedAndReaddedKeyIsNoLongerRejected() {
+        val s = store()
+        val p = s.connect("P", ProviderConfig.Kind.OpenAiCompat, "https://p.test/v1", "k1, k2", emptyList())
+        try {
+            val pool = s.keyRotation(p.id)!!
+            pool.keyLedger.rejected("k1", null, 401)
+            assertEquals(setOf("k1"), s.rejectedProviderKeys.value[p.id])
+
+            s.removeProviderKey(p.id, "k1")
+            assertEquals(emptySet<String>(), s.rejectedProviderKeys.value[p.id].orEmpty())
+            s.addProviderKey(p.id, "k1")
+            assertEquals(emptySet<String>(), s.rejectedProviderKeys.value[p.id].orEmpty())
+            assertEquals(2, KeyPoolManager.shared.activeKeyCount(p.id))
+            assertEquals(setOf("k1", "k2"), (1..4).map { pool.nextKey() }.toSet())
+        } finally {
+            KeyPoolManager.shared.reset(p.id)
+        }
+    }
+
+    /**
      * 真接线:小应用页面填进目标的值存的是原字加看不见的标记,只在发给服务商的这一处包成不可信数据;
      * 用 store 建的哪个模型都一样,发出去的请求里没有标记字符。
      */

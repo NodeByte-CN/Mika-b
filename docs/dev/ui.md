@@ -68,6 +68,8 @@
 - **用户眼里只有 Mika**:前台、后台是内部的分法,用户看不到、也不该听到。
   模型读得到的字(`front_desk.md`、`front_desk_phone.md`、`LlmBrain.BACKGROUND_PREFIX`、`DeskTools` 的说明、`Conversation.context` 里前台那几轮)只说 Mika,提示词要求 Mika 用第一人称说自己在做的事,不提前台、后台、派单、任务板、任务编号;`OneMikaWordingTest` 守着。
   每轮重垫历史时(`LlmBrain.seed`)最近一条 Mika 的话带全文(最多 `DESK_SEED_LATEST_MAX_CHARS`),用户看着刚写进对话的长结果追问时答得上;更早的照 `DESK_RESULT_MAX_CHARS` 截。
+  模型拿到的历史只留最近 40 条(`LlmBrain`),开头被截掉的几轮不直接丢:用户说的话、Mika 回的话各折成一行(各留开头 `LlmBrain.FOLDED_LINE_MAX_CHARS` 个字),排在历史之后的一条参考尾注里(和背景注一样标 `Message.uncached`,不改「系统提示 + 历史」这一段请求前缀,不破坏 prompt 缓存;最多 `LlmBrain.FOLDED_MAX_TOKENS` 个 token,小窗口再按窗口收紧;开头 `LlmBrain.FOLDED_HEAD_TURNS` 轮固定留着,放不下时从中间丢并写明中间省略了几轮,省略之后从用户说的话起;小窗口连开头几轮都放不下时才从它们的末尾丢,第一句总留着);工具调用、结果和通知不进摘要。
+  聊天页每轮新造前台、按存下的轮次重垫(只有每轮的文字),语音通话(`CascadeEngine`)的前台整通电话常驻,通话中派任务的工具调用和结果也占历史条数,两边截掉的都按这条规则折起来。
   截了就在末尾标出(`clipForDesk`):截到哪、全文多长,是一件任务的汇报时写明用 `read_task_result` 从哪个偏移接着读;全文就是任务收尾时的结果(`DeskTaskPort.state`,重开会话按子会话最后一轮接回),每段连同包装不超过 `DESK_RESULT_MAX_CHARS`(实时语音的工具结果受协议帧长度限制)。
   派单、补话带 `result_of` 时,那件任务的完整结果作为引用的「之前的回答」(`QuoteMessage`,不截)放在原话前面交过去。
 - **对话分支**(存储在 `app/chat/ConversationStore.kt` 的 `branch` / `branchBefore`,工作区复制在 `app/chat/ConversationBrancher.kt`,判断在 `app/chat/ui/ChatBranch.kt`):长按一条已经结束(成功、失败、被停止都算)的回答,菜单里多一项「从这里分支」;长按那一轮用户自己的话,多一项「从这里重新问」。

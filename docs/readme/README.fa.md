@@ -1,4 +1,4 @@
-<!-- translated-from: README.md @ 6d96cde7318e -->
+<!-- translated-from: README.md @ 301889b90216 -->
 
 <div dir="rtl">
 
@@ -12,11 +12,12 @@
 
 با برنامه‌ها کار می‌کند، در وب می‌گردد، کد اجرا می‌کند، تصویر و ویدیو می‌سازد، به تماس‌ها پاسخ می‌دهد و تماس می‌گیرد، و داده‌های گوشی‌تان را می‌خواند و می‌نویسد. روی یک صفحهٔ پس‌زمینهٔ پنهان کار می‌کند، پس شما مثل همیشه از گوشی‌تان استفاده می‌کنید.
 
-<a href="https://github.com/wangzan101/Mika/releases/latest"><img src="https://img.shields.io/badge/Download%20APK-Android%2010%2B-2ea043?style=for-the-badge&logo=android&logoColor=white" alt="دانلود APK" /></a> <a href="#شروع-در-سه-گام"><img src="https://img.shields.io/badge/Get%20started-↓-555?style=for-the-badge" alt="شروع" /></a> <a href="../README.en.md"><img src="https://img.shields.io/badge/Docs-Guide-555?style=for-the-badge" alt="مستندات" /></a>
+<a href="https://github.com/wangzan101/Mika/releases/latest"><picture><source media="(prefers-color-scheme: dark)" srcset="../media/readme/download.fa.dark.svg" /><img src="../media/readme/download.fa.light.svg" height="102" alt="دانلود APK" /></picture></a>&nbsp;<a href="https://github.com/wangzan101/Mika"><picture><source media="(prefers-color-scheme: dark)" srcset="../media/readme/star.fa.dark.svg" /><img src="../media/readme/star.fa.light.svg" height="102" alt="Star" /></picture></a>
+
+<sub>Android 10+ · متن‌باز و رایگان · بدون سرور · بدون روت</sub><br/>
+<sub><a href="#شروع-در-سه-گام">شروع ↓</a> · <a href="../README.en.md">مستندات</a></sub>
 
 <a href="https://github.com/wangzan101/Mika"><img src="https://img.shields.io/github/stars/wangzan101/Mika?style=flat&logo=github&label=Star&color=FFD700" alt="ستاره‌ها" /></a> <a href="https://github.com/wangzan101/Mika/releases"><img src="https://img.shields.io/github/downloads/wangzan101/Mika/total?label=downloads&color=2ea043" alt="دانلودها" /></a> <a href="https://github.com/wangzan101/Mika/releases/latest"><img src="https://img.shields.io/github/v/release/wangzan101/Mika?include_prereleases&label=version" alt="نسخه" /></a> <a href="https://trendshift.io/repositories/326940#achievements"><img src="https://img.shields.io/badge/Trendshift-%231%20Kotlin%20daily%20%26%20weekly-555" alt="Trendshift: رتبهٔ نخست مخزن‌های Kotlin در روز و هفته" /></a>
-
-<sub>متن‌باز و رایگان · بدون سرور · بدون روت</sub>
 
 <img src="../media/readme/hero.webp" width="100%" alt="انیمیشن معرفی Mika: با لوگوی Mika و جملهٔ «دستیار هوش مصنوعی‌ای که در گوشی شما زندگی می‌کند» شروع می‌شود؛ سپس می‌گویید «سه مغازهٔ چای‌شیر همین نزدیکی را مقایسه کن و یک جدول بساز» و همچنان در گوشی‌تان می‌گردید، در حالی که Mika یک برنامهٔ سفارش غذا را روی صفحهٔ پس‌زمینه‌اش باز می‌کند، مغازه‌ها را یکی‌یکی مقایسه می‌کند و یک جدول تحویل می‌دهد؛ سپس سه ضبط واقعی از صفحه: مقایسهٔ دو گوشی در وب به شکل جدول، ذخیرهٔ سه کافه‌ای که در Xiaohongshu دیده شده در Dianping، و رسم نمودار یک صورت‌حساب؛ و در پایان هشت نوع کاری که از پسش برمی‌آید" />
 
@@ -78,7 +79,7 @@
 - **برنامه‌ها**: «خلاصه کن امروز در گروه دربارهٔ چه حرف زدند»؛ Mika را «دستیار دیجیتال پیش‌فرض» کنید و دکمهٔ پاور را نگه دارید تا آن را همراه با صفحهٔ فعلی صدا بزنید <sub>(با هر برنامه‌ای کار می‌کند، بدون روت و بدون یکپارچه‌سازی جداگانه برای هر برنامه؛ ورود به حساب، کدهای تأیید و پرداخت به خود شما سپرده می‌شود)</sub>
 - **وب**: «ببین مردم دربارهٔ این ایربادها چه می‌گویند و مزایا و معایبش را خلاصه کن»، «PDF این مقاله را دانلود کن و به فارسی ترجمه کن» <sub>(یک مرورگر داخلی در حد مرورگرهای دسکتاپ که وارد می‌ماند و دانلود و آپلود می‌کند)</sub>
 - **فایل‌ها**: «این فایل صوتی را پیاده کن و از آن صورت‌جلسه بساز»، «جدول‌های این اسکرین‌شات‌ها را در یک فایل Excel یکی کن» <sub>(هر گفتگو یک سندباکس لینوکس دارد که Python، Node و shell اجرا می‌کند)</sub>
-- **ساختن**: یک عکس بفرستید و بگویید «پس‌زمینه را ساحل کن»؛ «از این عکس یک ویدیوی 5 ثانیه‌ای بساز» <sub>(تصویر با OpenAI یا Gemini، ویدیو با Volcengine Ark Seedance، همه با کلید خودتان)</sub>
+- **ساختن**: یک عکس بفرستید و بگویید «پس‌زمینه را ساحل کن»؛ «از این عکس یک ویدیوی 5 ثانیه‌ای بساز» <sub>(تصویر با OpenAI یا Gemini، ویدیو با Volcengine Ark Seedance یا OpenAI، همه با کلید خودتان)</sub>
 - **تماس‌ها**: «به تعمیرکار زنگ بزن و بپرس فردا چه ساعتی می‌تواند برای تعمیر کولر بیاید»؛ بعد از تماس، پیش‌نویس یک پیام پیگیری <sub>(حالت استاندارد: تشخیص گفتار ← مدل گفتگوی شما ← تبدیل متن به گفتار، با هر مدلی؛ یا حالت بی‌درنگ با OpenAI Realtime یا Volcengine Ark Doubao)</sub>
 - **داده‌های گوشی**: «جلسهٔ فردا را به ساعت 4 منتقل کن و به همهٔ دعوت‌شده‌ها پیامک بزن»، «کد تأیید چند لحظه پیش چه بود؟»، «حالت مزاحم نشوید را روشن کن و فردا ساعت 7 خاموشش کن» <sub>(پیش از حذف یا فرستادن پیامک از شما می‌پرسد)</sub>
 - **خودکارسازی**: «حضور روزانه‌ام را در این برنامه‌های خرید ثبت کن و از این به بعد هر روز ساعت 8 تکرارش کن»، «هر وقت قیمت این بیش از 50 دلار پایین آمد خبرم کن»
@@ -213,7 +214,7 @@ flowchart LR
 - **گزارش مشکل**: [یک issue باز کنید](https://github.com/wangzan101/Mika/issues/new/choose)؛ گزینهٔ دربارهٔ میکا › ارسال بازخورد در برنامه می‌تواند اطلاعات عیب‌یابی پیوست کند
 - **مشارکت**: ساده‌ترین شروع، افزودن دانش استفاده برای یک برنامه یا وب‌سایت است (متن ساده، بدون نیاز به کد)؛ از مشارکت در کد هم استقبال می‌کنیم، [راهنمای مشارکت](../../.github/CONTRIBUTING.md) را ببینید
 
-<p align="center">⭐ اگر Mika در وقتتان صرفه‌جویی می‌کند، به آن ستاره بدهید — این کمک می‌کند افراد بیشتری پیدایش کنند.</p>
+<p align="center"><a href="https://github.com/wangzan101/Mika"><picture><source media="(prefers-color-scheme: dark)" srcset="../media/readme/star-card.fa.dark.svg" /><img src="../media/readme/star-card.fa.light.svg" width="640" alt="اگر Mika در وقتتان صرفه‌جویی می‌کند، به آن ستاره بدهید — این کمک می‌کند افراد بیشتری پیدایش کنند." /></picture></a></p>
 
 ## تاریخچهٔ ستاره‌ها
 

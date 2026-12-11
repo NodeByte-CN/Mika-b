@@ -30,12 +30,13 @@ import java.util.UUID
  * 在用和试用的这些技能的文件经 [importedFiles] 同步进沙箱的 `/opt/mika/skills/imported/<name>/`。
  */
 class PersonalSkillFiles(dir: File) : PersonalSkills {
-    private val personalDir = File(dir, "skills/personal")
-    private val pendingDir = File(dir, "skills/pending")
-    private val archiveDir = File(dir, "skills/archive")
-    private val journal = File(dir, "skills/changes.jsonl")
+    private val root = File(dir, "skills")
+    private val personalDir = File(root, "personal")
+    private val pendingDir = File(root, "pending")
+    private val archiveDir = File(root, "archive")
+    private val journal = File(root, "changes.jsonl")
 
-    private val restoreDir = File(dir, "skills/restore-staging")
+    private val restoreDir = File(root, "restore-staging")
 
     init {
         restoreDir.listFiles().orEmpty()
@@ -182,6 +183,15 @@ class PersonalSkillFiles(dir: File) : PersonalSkills {
         val target = File(personalDir, stage.name)
         if (previous.exists() && !target.exists() && !previous.renameTo(target)) return false
         return stage.deleteRecursively()
+    }
+
+    /**
+     * 「全部清除」:整个技能目录(技能、草稿、归档、改动日志,以及「恢复上一版」中途留下的暂存)都删掉。
+     * 放进了缓存的导入技能文件([importedFiles])一并作废,沙箱里 `/opt/mika/skills/imported/` 的那份下次同步时跟着没了。
+     */
+    @Synchronized fun clearAll() {
+        root.deleteRecursively()
+        changed()
     }
 
     @Synchronized override fun files(name: String): List<String> =

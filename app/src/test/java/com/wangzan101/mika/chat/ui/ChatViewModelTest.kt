@@ -2349,7 +2349,7 @@ class ChatViewModelTest {
     private val learning = object : LearningActions {
         override suspend fun undo(token: String): Boolean { learnCalls += "undo:$token"; return token != "expired" }
         override suspend fun approve(pendingId: String): Boolean { learnCalls += "approve:$pendingId"; return true }
-        override suspend fun forget(memoryId: String): Boolean { learnCalls += "forget:$memoryId"; return true }
+        override suspend fun reject(memoryId: String, token: String?): Boolean { learnCalls += "reject:$memoryId:$token"; return true }
         override fun viewSkill(draftId: String) { learnCalls += "view:$draftId" }
         override suspend fun restoreSkill(name: String) { learnCalls += "restore:$name" }
         override suspend fun deleteSkill(name: String) { learnCalls += "delete:$name" }
@@ -2411,9 +2411,9 @@ class ChatViewModelTest {
         assertEquals("要我以后都这样做吗?点外卖先比价", vm.noteText(procedure))
         vm.approveNote("r1", procedure); runCurrent()
         assertEquals(listOf("approve:p1"), learnCalls)
-        // 「不要」时令牌已失效:直接删掉那条做法
+        // 「不要」带着当时的撤销令牌:令牌还有效就撤销,失效了(重启过)再按有没有旧内容恢复或删除
         vm.rejectNote("r1", vm.ui.value.exchanges.single().memoryNotes.single()); runCurrent()
-        assertEquals(listOf("approve:p1", "undo:expired", "forget:p2"), learnCalls)
+        assertEquals(listOf("approve:p1", "reject:p2:expired"), learnCalls)
         assertTrue(vm.ui.value.exchanges.single().memoryNotes.isEmpty())
     }
 

@@ -39,6 +39,7 @@ import java.util.Date
 import java.util.Locale
 import java.util.UUID
 import com.wangzan101.mika.settings.ui.models.edit
+import com.wangzan101.mika.ui.components.PermissionDenial
 import com.wangzan101.mika.settings.ui.models.use
 
 /** 对话页附件要读的东西:选中文件的名字大小、相机落点、点开已发出的附件。读盘的都在后台线程。 */
@@ -205,6 +206,9 @@ object RecentPhotos {
     fun asked(context: Context): Boolean = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(ASKED, false)
 
     fun markAsked(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(ASKED, true).apply()
+
+    /** 照片权限被拒过的记号:点「允许访问照片」时据此判断系统是不是不再弹框(见 [PermissionDenial])。 */
+    internal val denial by lazy { PermissionDenial(PREFS, "photos_denied", *permissions()) }
 
     /** 最近加进媒体库的照片,新的在前;读不到(没权限)为空。 */
     suspend fun query(context: Context, limit: Int = 120): List<PendingAttachment> = withContext(Dispatchers.IO) {

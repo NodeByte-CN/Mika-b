@@ -14,6 +14,9 @@ import com.wangzan101.mika.core.learn.knowledge.AppKnowledgeDrafter
 import com.wangzan101.mika.core.learn.knowledge.AppKnowledgeDraftStore
 import com.wangzan101.mika.core.learn.knowledge.AppKnowledgeStage
 import com.wangzan101.mika.core.learn.knowledge.AppRunInput
+import com.wangzan101.mika.core.learn.replay.ROUTE_DISABLED_STATE
+import com.wangzan101.mika.core.learn.replay.RouteImport
+import com.wangzan101.mika.core.learn.replay.RouteStore
 import com.wangzan101.mika.core.learn.memory.Change
 import com.wangzan101.mika.core.learn.memory.MemoryExtractor
 import com.wangzan101.mika.core.learn.memory.MemorySource
@@ -97,6 +100,8 @@ class RunLearning(
     private val appDrafts: AppKnowledgeDraftStore? = null,
     /** 各 App 的屏图仓库;为 null 时收尾不长图。 */
     private val screenMaps: ScreenMapStore? = null,
+    /** 记住的操作路线;为 null 时结果卡片上不提被停用的路线。 */
+    private val routes: RouteStore? = null,
 ) {
     suspend fun learn(a: RunAftermath): RunNotes {
         yieldToForeground()
@@ -136,6 +141,14 @@ class RunLearning(
         if (done) draft(a, events, followed.toList())?.let(skillNotes::add)
         // App 知识也从没办成、磕磕绊绊的运行里学(值不值得由 AppKnowledgeDrafter 按经过判)
         if (a.origin == RunOrigin.Ui) skillNotes += draftApps(a, events)
+        // 这次回放时路线被停用了:结果卡片上说一声,并给重新启用的入口(按路线编号找它此刻的名字)
+        val disabled = events.filterIsInstance<RunEvent.State>().filter { it.name == ROUTE_DISABLED_STATE }
+        if (disabled.isNotEmpty()) skillNotes += withContext(Dispatchers.IO) {
+            val saved = routes?.all().orEmpty()
+            disabled.mapNotNull { e -> saved.firstOrNull { it.id == e.detail }?.let { r ->
+                SkillNote(tr(R.string.route_disabled, RouteImport.displayName(r)), route = r.id)
+            } }
+        }
         return RunNotes(a.conversationId, a.runId.orEmpty(), MemoryExtractor.notes(changes), a.usedMemory, skillNotes)
     }
 

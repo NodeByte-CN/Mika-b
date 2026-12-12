@@ -37,6 +37,11 @@ import java.util.zip.ZipOutputStream
  */
 open class BackupException(message: String) : Exception(message)
 
+internal enum class BackupImportMode { UNCONFIRMED, OVERWRITE_MATCHING, REPLACE_ALL }
+
+internal class BackupReplaceRequiredException(val mode: BackupImportMode) :
+    BackupException("Import would replace existing data and requires confirmation")
+
 /** 备份由比当前安装更新的 Mika 导出：旧版本不认识新版本的数据格式，界面提示先升级。 */
 class BackupFromNewerAppException(val backupVersionCode: Long, val currentVersionCode: Long) :
     BackupException("This backup comes from a newer Mika (version $backupVersionCode, this install is $currentVersionCode); update Mika before importing")
@@ -197,8 +202,7 @@ class BackupEngine(
         }
     }
 
-    /** True when this install already has chats or provider settings (import would replace them). */
-    fun hasExistingData(): Boolean {
+    private fun hasChatsOrProviders(): Boolean {
         val conversations = File(filesDir, "conversations")
         if (conversations.isDirectory && conversations.listFiles()?.isNotEmpty() == true) return true
         return File(filesDir, "settings/providers.json").isFile
@@ -309,9 +313,6 @@ class BackupEngine(
         return manifest
     }
 
-    /** Read and validate a backup without writing anything. Throws [BackupException] when invalid. */
-    fun inspect(input: InputStream): BackupManifest = readBackup(input).first
-
     /** 盘上 shared_prefs 里的偏好文件名（不带 `.xml`）。 */
     private fun prefsFileNames(): Set<String> =
         sharedPrefsDir.listFiles()?.filter { it.isFile && it.name.endsWith(".xml") }
@@ -319,22 +320,30 @@ class BackupEngine(
 
     /**
      * Restore a backup. Validates the whole ZIP (manifest, version, entry list, paths) before
-     * writing anything. When [replace] is false and this install already has data, refuses.
+     * writing anything. When [replace] is false, refuses if the install has chats or providers,
+     * or if an incoming file would overwrite a local one with different content (preferences
+     * compared by value).
      * Returns the manifest of the restored backup, after [onRestored] has reported it.
      */
-    fun import(input: InputStream, replace: Boolean): BackupManifest {
+    fun import(input: InputStream, replace: Boolean): BackupManifest =
+        import(input, if (replace) BackupImportMode.REPLACE_ALL else BackupImportMode.UNCONFIRMED)
+
+    internal fun import(input: InputStream, mode: BackupImportMode): BackupManifest {
         val (manifest, payloads) = readBackup(input)
-        if (!replace && hasExistingData()) {
-            throw BackupException("This install already has chats and providers; import needs Replace all")
-        }
         val byPath = payloads.toMap()
         // Validate all destination paths before staging, and snapshot obsolete files
         // before temporary imports appear in the tree. Excluded data stays outside
         // the replacement scope, just as it is outside the export scope.
         val targets = manifest.entries.associate { it.path to targetFile(it.path) }
+        if (mode != BackupImportMode.REPLACE_ALL && hasChatsOrProviders()) {
+            throw BackupReplaceRequiredException(BackupImportMode.REPLACE_ALL)
+        }
+        if (mode == BackupImportMode.UNCONFIRMED && overwritesLocal(manifest, byPath, targets)) {
+            throw BackupReplaceRequiredException(BackupImportMode.OVERWRITE_MATCHING)
+        }
         // 导入前盘上的偏好文件：「全部替换」会删掉备份里没有的那些，换完它们已不在盘上，也得让进程里的缓存重读
         val prefsBefore = prefsFileNames()
-        val obsolete = if (replace) {
+        val obsolete = if (mode == BackupImportMode.REPLACE_ALL) {
             val retained = targets.values.toSet()
             val prefs = sharedPrefsDir.listFiles()?.filter { it.isFile && it.name.endsWith(".xml") }.orEmpty()
             (collectFiles().map { it.second } + prefs).filter { it.canonicalFile !in retained }
@@ -407,6 +416,35 @@ class BackupEngine(
         // 盘上已是恢复回来的数据、进程里还是导入前那份：记下之后，界面只留「关闭 Mika」一个出口
         onRestored(manifest)
         return manifest
+    }
+
+    /**
+     * 归档里有没有哪个条目会盖掉本机已有、内容不同的文件：偏好按值比（见 [BackupPrefs.wouldOverwrite]），
+     * 其余文件按备份里的明文比，本机加密的先用这台机器的密钥解开；解不开、读不出也算不同。
+     */
+    private fun overwritesLocal(
+        manifest: BackupManifest,
+        payloads: Map<String, ByteArray>,
+        targets: Map<String, File>,
+    ): Boolean = manifest.entries.any { info ->
+        val target = targets.getValue(info.path)
+        val incoming = payloads.getValue(info.path)
+        when {
+            !target.isFile -> false
+            info.path.startsWith("shared_prefs/") -> BackupPrefs.wouldOverwrite(
+                target,
+                incoming,
+                manifest.decryptedPrefs[info.path.removePrefix("shared_prefs/")].orEmpty().keys,
+            )
+            else -> runCatching {
+                val local = target.readBytes()
+                when {
+                    info.path.removePrefix("files/") == PROVIDER_KEYS_PATH -> decryptProviderKeys(local).first
+                    info.encrypted -> cipherFor(info.alias!!).decrypt(local)
+                    else -> local
+                }
+            }.getOrNull()?.contentEquals(incoming) != true
+        }
     }
 
     /** Files to include, as (ZIP path, file), in deterministic order. */
@@ -547,6 +585,9 @@ class BackupEngine(
                 "Backup file list does not match its manifest" +
                     (missing?.let { ": missing $it" } ?: extra?.let { ": unexpected $it" } ?: ""),
             )
+        }
+        payloads.forEach { (path, bytes) ->
+            if (path.startsWith("shared_prefs/")) BackupPrefs.validateXml(bytes)
         }
         return manifest to payloads
     }

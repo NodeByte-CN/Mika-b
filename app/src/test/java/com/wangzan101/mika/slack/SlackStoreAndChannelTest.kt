@@ -32,6 +32,9 @@ class SlackStoreAndChannelTest {
     @get:Rule
     val tmp = TemporaryFolder()
 
+    @get:Rule
+    val texts = com.wangzan101.mika.i18n.ChineseTexts()
+
     private val passthroughCipher = object : KeyCipher {
         override fun encrypt(plain: ByteArray) = plain
         override fun decrypt(data: ByteArray) = data
@@ -163,6 +166,54 @@ class SlackStoreAndChannelTest {
         assertTrue(h.received.isEmpty())
         assertEquals("images failed", h.notices.single().text)
         assertTrue(h.store.hasMessage("e1"))
+        assertTrue(h.store.pending().isEmpty())
+    }
+
+    /** 图片和文件混在一条消息里:图片照常起任务,收不了的文件另回一句提示,不整条判成不支持(同 Telegram 相册里混着视频)。 */
+    @Test fun imagesMixedWithAnotherFileStillStartTheTaskAndNoticeTheFile() = runTest {
+        val h = harness()
+        val photo = SlackFile("F1", "photo.png", "image/png", 10L, "https://files.slack.com/photo.png")
+        val shot = SlackFile("F2", "shot.png", "image/png", 10L, "https://files.slack.com/shot.png")
+        val pdf = SlackFile("F3", "report.pdf", "application/pdf", 10L, "https://files.slack.com/report.pdf")
+        val message = dm("e1", "look at these").copy(files = listOf(photo, shot, pdf))
+
+        h.receive(message)
+
+        val task = h.received.single() as ChannelInput.Text
+        assertEquals("look at these\n附件:/workspace/inbox/slack_e1.png(10 B)", task.text)
+        assertEquals("这类消息暂不支持，请发文字或图片。", h.notices.single().text)
+
+        h.channel.acknowledge("e1")
+        h.receive(message)
+        assertEquals(1, h.received.size)
+        assertEquals(1, h.notices.size)
+    }
+
+    /** 那句提示跟着这条消息的记录一起落盘:任务中心确认之前重投,提示和任务一起再交一遍。 */
+    @Test fun mixedMessageIsReplayedTogetherWithItsNotice() = runTest {
+        val h = harness()
+        val photo = SlackFile("F1", "photo.png", "image/png", 10L, "https://files.slack.com/photo.png")
+        val pdf = SlackFile("F2", "report.pdf", "application/pdf", 10L, "https://files.slack.com/report.pdf")
+        val account = checkNotNull(h.store.current())
+        h.receive(dm("e1", "look at this").copy(files = listOf(photo, pdf)))
+        h.channel.drainIncoming(account, replayPending = true)
+        assertEquals(2, h.received.size)
+        assertEquals(2, h.notices.size)
+
+        h.channel.acknowledge("e1")
+        h.channel.drainIncoming(account, replayPending = true)
+        assertEquals(2, h.received.size)
+        assertEquals(2, h.notices.size)
+    }
+
+    /** 只有文字和文件、没有图片:仍然整条只回一句提示,不起任务(不能丢下附件开跑)。 */
+    @Test fun fileWithoutImagesSendsNoticeAndNeverStartsTask() = runTest {
+        val h = harness()
+        val pdf = SlackFile("F1", "report.pdf", "application/pdf", 10L, "https://files.slack.com/report.pdf")
+        h.receive(dm("e1", "summarize this").copy(files = listOf(pdf)))
+
+        assertTrue(h.received.isEmpty())
+        assertEquals("这类消息暂不支持，请发文字或图片。", h.notices.single().text)
         assertTrue(h.store.pending().isEmpty())
     }
 

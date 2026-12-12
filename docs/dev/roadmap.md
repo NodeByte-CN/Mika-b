@@ -24,7 +24,7 @@
 - **前台**:聊天和语音通话都先经前台(`core/frontdesk/`、`app/frontdesk/`):前台陪用户说话,把要办的事派给后台任务,看着任务板汇报进展;每条对话一个前台(见 architecture §18)。
 - **语音**:朗读、语音转文字、实时通话共用一个语音目录;借用对话服务商账号的语音模型走同一个密钥池,并有备援链;边说边出字的实时识别;手机自带识别之外可下载离线语音包(`app/voice/ondevice/`)(见 architecture §16)。
 - **语音通话与 AI 接打电话**:应用内语音通话(`app/voicecall/`,经前台派活);AI 替你接打电话(`app/calls/`、`core/calls/`):任务里用 `phone_call_dial` 等工具拨出,来电待命自动接听,通话里只能请示主人,结束后写摘要和跟进草稿(见 architecture §19)。
-- **渠道**:四个内置渠道:微信(`app/wechat/`)、Telegram(`app/telegram/`)、Discord(`app/discord/`)、Slack(`app/slack/`),都只认配对或绑定的主人私聊里的文字和图片,共用 `app/channel/` 的保活服务、任务路由与收件规则(用户说明见 [channels.md](../channels.md));飞书连接器(`companions/mika-feishu/`,电脑端配套程序,经任务接口给手机派活)。
+- **渠道**:四个内置渠道:微信(`app/wechat/`)、Telegram(`app/telegram/`)、Discord(`app/discord/`)、Slack(`app/slack/`),默认只认配对或绑定的主人私聊里的文字和图片(Telegram、Discord、Slack 可以在渠道页逐级打开群聊 @ 的开关),共用 `app/channel/` 的保活服务、任务路由、收件规则与群聊开关(用户说明见 [channels.md](../channels.md));飞书连接器(`companions/mika-feishu/`,电脑端配套程序,经任务接口给手机派活)。
 - **教 Mika**:做一遍示范,结束后自动整理成一份技能(有模型时由模型写,没有时按本机规则整理),给用户看总结,收下后才启用(见 architecture §11)。
 - **屏图**:按运行记录给每个 App 长一张页面结构图(`core/screen/map/`),进入 App 时随 App 知识带给模型,经验回放用它认屏、走偏时说明落在哪(见 architecture §20)。
 - **通知主动学习**:读选定 App 的通知,判定值不值得提醒、归纳成话题、联系人和每日归纳,按档位带进任务(`core/proactive/`、`app/proactive/`,见 architecture §21)。

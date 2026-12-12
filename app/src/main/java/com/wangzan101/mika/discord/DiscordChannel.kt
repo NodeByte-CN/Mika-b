@@ -132,7 +132,11 @@ class DiscordChannel(
         store.rememberSource(peer, message.id)
 
         val askId = inbox.inputAskId(peer.threadId)
-        val pending = (if (inbox.isUnsupported(text, hasImages, otherAttachments = message.attachments.any { !it.isImage() })) {
+        val (unsupported, alsoNotice) = inbox.verdict(text,
+            ownImages = message.attachments.any { it.isImage() },
+            otherAttachments = message.attachments.any { !it.isImage() },
+            quotedImages = message.referencedMessage?.attachments.orEmpty().any { it.isImage() })
+        val pending = (if (unsupported) {
             store.journal(message.id, peer, inbox.unsupportedText(), noticeOnly = true)
         } else if (!hasImages) {
             store.journal(
@@ -153,6 +157,7 @@ class DiscordChannel(
                     message.id, peer, AttachmentLines.composeBytes(text, saved.map { it.workspacePath to it.bytes }),
                     replyToAskId = askId,
                     requireMatchingAsk = askId != null,
+                    alsoNotice = alsoNotice,
                 )
             } catch (e: CancellationException) {
                 throw e

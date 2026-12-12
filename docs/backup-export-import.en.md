@@ -71,6 +71,13 @@ file that cannot be decrypted fails the whole export.
 - **Replace all.** When the install already has chats or providers, import needs a
   Replace all confirmation; files that are not in the backup are removed (except the
   excluded directories above).
+- **Overwrite matching files.** With no chats or providers, import still asks for
+  confirmation when a file in the backup would overwrite a local file with different
+  content (preferences compared by value, other files by plaintext). Only files in the
+  backup are replaced; local-only files stay. A corrupt local preference file counts as
+  different, so a backup can restore it after confirmation. The app writes some state
+  of its own (time zone, update checks), so restoring on a used phone, or on a freshly
+  installed one, usually asks this once.
 
 The ZIP contains all secrets in plaintext. The screen warns the user to keep it
 private, not share it, and delete it after importing. Nothing is uploaded anywhere.
@@ -91,8 +98,8 @@ accessibility service back on.
   SharedPreferences values that are stored as base64 ciphertext, and the XML
   transform that decrypts them on export and re-encrypts them on import.
 - `app/src/main/java/com/wangzan101/mika/backup/ui/BackupScreen.kt`: the Settings
-  screen (export via the system file picker, import with a Replace all
-  confirmation when data already exists).
+  screen (export via the system file picker; import asks for Replace all or
+  Overwrite matching files when the engine requires it).
 - `app/src/test/java/com/wangzan101/mika/backup/BackupEngineTest.kt`:
   round-trip with two different keys, corrupt ZIP, unknown future format
   version, and import over existing data.

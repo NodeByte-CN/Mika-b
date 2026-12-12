@@ -138,9 +138,10 @@ class DiscordStore internal constructor(
         replyToAskId: String? = null,
         noticeOnly: Boolean = false,
         requireMatchingAsk: Boolean? = null,
+        alsoNotice: String? = null,
     ): PendingChannelMessage? {
         if (!accepts(peer) || hasMessage(messageId)) return null
-        val entry = PendingChannelMessage(messageId, peer, text, replyToAskId, noticeOnly, requireMatchingAsk)
+        val entry = PendingChannelMessage(messageId, peer, text, replyToAskId, noticeOnly, requireMatchingAsk, alsoNotice)
         val dmCursor = if (peer.group == null) latestMessageId(state.dmHistoryCursor, messageId) else state.dmHistoryCursor
         writeState(state.copy(pending = state.pending + entry, dmHistoryCursor = dmCursor))
         return entry

@@ -159,7 +159,9 @@ class SlackChannel(
         }
         val askId = incoming.askId
         val hasImages = message.files.any { it.isImage() }
-        val pending = if (inbox.isUnsupported(text, hasImages, otherAttachments = message.files.any { !it.isImage() })) {
+        // Slack 的事件不带被引用消息的文件,没有引用里的图可算
+        val (unsupported, alsoNotice) = inbox.verdict(text, ownImages = hasImages, otherAttachments = message.files.any { !it.isImage() })
+        val pending = if (unsupported) {
             PendingChannelMessage(message.eventId, peer, inbox.unsupportedText(), noticeOnly = true)
         } else if (!hasImages) {
             PendingChannelMessage(
@@ -181,6 +183,7 @@ class SlackChannel(
                     message.eventId, peer, AttachmentLines.composeBytes(text, saved.map { it.workspacePath to it.bytes }),
                     replyToAskId = askId,
                     requireMatchingAsk = askId != null,
+                    alsoNotice = alsoNotice,
                 )
             } catch (e: CancellationException) {
                 throw e

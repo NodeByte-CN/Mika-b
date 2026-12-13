@@ -171,21 +171,43 @@ class SlackApi(
         firstTs
     }
 
-    /** 私信 [channelId] 里 [oldestTs] 之后的消息(不含它),按时间从旧到新。离线期间漏掉的消息靠它补。 */
+    /**
+     * 私信 [channelId] 里 [oldestTs] 之后的消息(不含它),按时间从旧到新。离线期间漏掉的消息靠它补。
+     * 接口一次最多给 [limit] 条、从新到旧;还有更多(`has_more`)时把这一页最旧那条的 ts 当 `latest` 接着往前翻
+     * (时间边界不含那条自己),翻到没有更多为止。先取完再按从旧到新交给调用方,任务照用户发的先后起。
+     */
     suspend fun historyAfter(rawBotToken: String, channelId: String, oldestTs: String, limit: Int = 100): List<SlackMessage> =
         withContext(Dispatchers.IO) {
             val token = sanitizeToken(rawBotToken)
-            val raw = executeSlackCall(
-                Request.Builder()
-                    .url("$baseUrl/conversations.history?channel=${urlEncode(channelId)}&oldest=${urlEncode(oldestTs)}&limit=$limit")
-                    .header("Authorization", "Bearer $token")
-                    .get()
-                    .build(),
-            )
-            val messages = (json.parseToJsonElement(raw) as? JsonObject)?.get("messages") as? JsonArray ?: return@withContext emptyList()
-            messages.mapNotNull { (it as? JsonObject)?.let { e -> slackImMessageOf(json, e, channelId, eventId = null, teamId = "") } }
-                .filter { slackTsAfter(it.ts, oldestTs) }
-                .sortedBy { it.ts.toBigDecimalOrNull() }
+            val collected = mutableListOf<SlackMessage>()
+            var latest: String? = null
+            while (true) {
+                val body = json.parseToJsonElement(
+                    executeSlackCall(
+                        Request.Builder()
+                            .url(buildString {
+                                append("$baseUrl/conversations.history?channel=${urlEncode(channelId)}&oldest=${urlEncode(oldestTs)}&limit=$limit")
+                                latest?.let { append("&latest=${urlEncode(it)}") }
+                            })
+                            .header("Authorization", "Bearer $token")
+                            .get()
+                            .build(),
+                    ),
+                ) as? JsonObject ?: break
+                val messages = body["messages"] as? JsonArray
+                if (messages != null) {
+                    collected += messages.mapNotNull { (it as? JsonObject)?.let { e -> slackImMessageOf(json, e, channelId, eventId = null, teamId = "") } }
+                }
+                // 没有更多、或者这一页没有能当边界的 ts,就到此为止
+                val oldest = messages?.mapNotNull { (it as? JsonObject)?.get("ts")?.jsonPrimitive?.contentOrNull }
+                    ?.minWithOrNull(compareBy<String> { it.toBigDecimalOrNull() ?: java.math.BigDecimal.ZERO })
+                if (body["has_more"]?.jsonPrimitive?.booleanOrNull != true || oldest == null) break
+                val previous = latest
+                latest = oldest
+                // 边界得往前走;没往前走就停,别让循环停不下来
+                if (previous != null && !slackTsAfter(previous, oldest)) break
+            }
+            collected.filter { slackTsAfter(it.ts, oldestTs) }.sortedBy { it.ts.toBigDecimalOrNull() }
         }
 
     suspend fun deleteMessage(rawBotToken: String, channelId: String, ts: String): Unit = withContext(Dispatchers.IO) {

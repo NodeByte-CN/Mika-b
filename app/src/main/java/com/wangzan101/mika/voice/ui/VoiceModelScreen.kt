@@ -12,7 +12,10 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
+import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -64,15 +67,84 @@ fun VoiceModelScreen(store: ProviderStore, onBack: () -> Unit, onOpenServices: (
     val context = LocalContext.current
     val settings = VoiceSettings.get(context)
     val voiceModels = remember { VoiceModelEnvironment.get(context) }
-    if (voiceModels.tts.migrated) {
-        MigratedVoiceModelContent(voiceModels, settings, store, onBack, onOpenServices)
-    } else {
-        VoiceModelContent(store, settings, onBack)
+    // 高级设置是本页自己的下一层:两层各存各的滚动位置,回来停在原处
+    val holder = rememberSaveableStateHolder()
+    var advanced by rememberSaveable { mutableStateOf(false) }
+    if (advanced) {
+        BackHandler { advanced = false }
+        holder.SaveableStateProvider("advanced") { VoiceAdvancedContent(voiceModels, settings, store) { advanced = false } }
+    } else holder.SaveableStateProvider("main") {
+        if (voiceModels.tts.migrated) {
+            MigratedVoiceModelContent(voiceModels, settings, store, onBack, onOpenServices, onOpenAdvanced = { advanced = true })
+        } else {
+            VoiceModelContent(store, settings, onOpenAdvanced = { advanced = true }, onBack = onBack)
+        }
+    }
+}
+
+/** 进本页「高级设置」的一行。 */
+@Composable
+private fun VoiceAdvancedRow(onOpen: () -> Unit) {
+    GroupCard {
+        ListRow(
+            null, tr(R.string.models_advanced), tr(R.string.voice_advanced_sub), first = true,
+            onClick = onOpen, modifier = Modifier.testTag("voice-advanced"),
+        ) { RowChevron() }
+    }
+}
+
+/**
+ * 朗读回答 › 高级设置:不改也能正常朗读的那些——出错时换谁读(备援)、流式播放、音频存不存、单次最长字数。
+ * 没迁到语音目录时没有备援,流式开关跟着旧的声音模型选择走。
+ */
+@Composable
+private fun VoiceAdvancedContent(voiceModels: VoiceModelEnvironment, settings: VoiceSettings, store: ProviderStore, onBack: () -> Unit) {
+    val state by settings.state.collectAsState()
+    val providers by store.providers.collectAsState()
+    Page(tr(R.string.models_advanced), onBack) {
+        var streaming: Pair<Boolean, (Boolean) -> Unit>? = null
+        if (voiceModels.tts.migrated) {
+            val voiceVm = rememberVoiceCatalogViewModel(voiceModels)
+            val catalog by voiceModels.catalog.state.collectAsState()
+            VoiceFallbackSection(VoiceCapability.TTS, catalog, providers, voiceVm)
+            val ref = catalog.selections.tts
+            val model = ref?.let { r -> catalog.models.firstOrNull { it.tts != null && it.serviceId == r.serviceId && it.id == r.modelId } }
+            if (model?.tts?.protocol in STREAMING_TTS) streaming = state.streaming to settings::setStreaming
+        } else {
+            state.choice?.takeIf { it.protocol == TtsProtocol.OpenAiSpeech }?.let { c ->
+                streaming = c.streaming to { on: Boolean -> settings.setChoice(c.copy(streaming = on)) }
+            }
+        }
+        GroupCard {
+            streaming?.let { (on, set) ->
+                ListRow(
+                    null, tr(R.string.voice_streaming), note = tr(R.string.voice_streaming_note), first = true,
+                    trailing = { MikaSwitch(on, onCheckedChange = set) },
+                )
+            }
+            ListRow(
+                null, tr(R.string.voice_save_enabled), note = tr(R.string.voice_save_note), first = streaming == null,
+                trailing = { MikaSwitch(state.saveEnabled, settings::setSaveEnabled) },
+            )
+            ListRow(
+                null, tr(R.string.voice_ask_before_save),
+                trailing = { MikaSwitch(state.askBeforeSave, settings::setAskBeforeSave, enabled = state.saveEnabled) },
+            )
+            NumericSettingRow(
+                label = tr(R.string.voice_max_chars),
+                value = state.maxCharsPerSpeak.toString(),
+                placeholder = "2000",
+                keyboard = KeyboardType.Number,
+                parseValid = { it.trim().toIntOrNull()?.let { n -> n > 0 } == true },
+                onSave = { raw -> raw.trim().toIntOrNull()?.takeIf { it > 0 }?.let(settings::setMaxChars) },
+            )
+        }
+        FooterNote(tr(R.string.models_advanced_note))
     }
 }
 
 @Composable
-internal fun VoiceModelContent(store: ProviderStore, settings: VoiceSettings, onBack: () -> Unit) {
+internal fun VoiceModelContent(store: ProviderStore, settings: VoiceSettings, onOpenAdvanced: () -> Unit = {}, onBack: () -> Unit) {
     val context = LocalContext.current
     val state by settings.state.collectAsState()
     val providers by store.providers.collectAsState()
@@ -129,17 +201,6 @@ internal fun VoiceModelContent(store: ProviderStore, settings: VoiceSettings, on
                     tr(R.string.voice_protocol_gemini), choice.protocol == TtsProtocol.GeminiTts,
                     onClick = { saveChoice(choice.copy(protocol = TtsProtocol.GeminiTts)) },
                 )
-                if (choice.protocol == TtsProtocol.OpenAiSpeech) {
-                    ListRow(
-                        null, tr(R.string.voice_streaming), note = tr(R.string.voice_streaming_note),
-                        trailing = {
-                            MikaSwitch(choice.streaming, onCheckedChange = {
-                                settings.setChoice(choice.copy(streaming = it))
-                                test = null
-                            })
-                        },
-                    )
-                }
             }
         }
 
@@ -152,23 +213,8 @@ internal fun VoiceModelContent(store: ProviderStore, settings: VoiceSettings, on
                 null, tr(R.string.voice_speak_tool),
                 trailing = { MikaSwitch(state.speakTool, settings::setSpeakTool) },
             )
-            ListRow(
-                null, tr(R.string.voice_save_enabled), note = tr(R.string.voice_save_note),
-                trailing = { MikaSwitch(state.saveEnabled, settings::setSaveEnabled) },
-            )
-            ListRow(
-                null, tr(R.string.voice_ask_before_save),
-                trailing = { MikaSwitch(state.askBeforeSave, settings::setAskBeforeSave, enabled = state.saveEnabled) },
-            )
-            NumericSettingRow(
-                label = tr(R.string.voice_max_chars),
-                value = state.maxCharsPerSpeak.toString(),
-                placeholder = "2000",
-                keyboard = KeyboardType.Number,
-                parseValid = { it.trim().toIntOrNull()?.let { n -> n > 0 } == true },
-                onSave = { raw -> raw.trim().toIntOrNull()?.takeIf { it > 0 }?.let(settings::setMaxChars) },
-            )
         }
+        VoiceAdvancedRow(onOpenAdvanced)
 
         val isPlaying = playback is VoicePlayback.Loading || playback is VoicePlayback.Playing
         MikaButton(
@@ -228,6 +274,7 @@ private fun MigratedVoiceModelContent(
     store: ProviderStore,
     onBack: () -> Unit,
     onOpenServices: (() -> Unit)?,
+    onOpenAdvanced: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val voiceVm = rememberVoiceCatalogViewModel(voiceModels)
@@ -349,7 +396,6 @@ private fun MigratedVoiceModelContent(
                 },
             )
         }
-        VoiceFallbackSection(VoiceCapability.TTS, catalog, providers, voiceVm)
         onOpenServices?.let { VoiceMoreServices(it) }
 
         selectedModel?.let { model ->
@@ -397,17 +443,6 @@ private fun MigratedVoiceModelContent(
                         }
                     },
                 )
-                if (model.tts?.protocol in STREAMING_TTS) {
-                    ListRow(
-                        null, tr(R.string.voice_streaming), note = tr(R.string.voice_streaming_note),
-                        trailing = {
-                            MikaSwitch(state.streaming, onCheckedChange = {
-                                settings.setStreaming(it)
-                                test = null
-                            })
-                        },
-                    )
-                }
             }
         }
 
@@ -420,23 +455,8 @@ private fun MigratedVoiceModelContent(
                 null, tr(R.string.voice_speak_tool),
                 trailing = { MikaSwitch(state.speakTool, settings::setSpeakTool) },
             )
-            ListRow(
-                null, tr(R.string.voice_save_enabled), note = tr(R.string.voice_save_note),
-                trailing = { MikaSwitch(state.saveEnabled, settings::setSaveEnabled) },
-            )
-            ListRow(
-                null, tr(R.string.voice_ask_before_save),
-                trailing = { MikaSwitch(state.askBeforeSave, settings::setAskBeforeSave, enabled = state.saveEnabled) },
-            )
-            NumericSettingRow(
-                label = tr(R.string.voice_max_chars),
-                value = state.maxCharsPerSpeak.toString(),
-                placeholder = "2000",
-                keyboard = KeyboardType.Number,
-                parseValid = { it.trim().toIntOrNull()?.let { n -> n > 0 } == true },
-                onSave = { raw -> raw.trim().toIntOrNull()?.takeIf { it > 0 }?.let(settings::setMaxChars) },
-            )
         }
+        VoiceAdvancedRow(onOpenAdvanced)
 
         val isPlaying = playback is VoicePlayback.Loading || playback is VoicePlayback.Playing
         MikaButton(

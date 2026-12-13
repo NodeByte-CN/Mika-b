@@ -184,17 +184,6 @@ class BuiltinShellRecovery(
             .stateIn(scope, SharingStarted.Eagerly, A11yObservation(enabled(), ScreenAccessibility.instance.value != null))
     }
 
-    /** 解除配对:先趁连接还在收回授权,再删配对。 */
-    suspend fun unpair() {
-        val a11yApplied = settings.consent.value.isApplied(RecoveryCapability.Accessibility)
-        val result = permissions.revokeAll()
-        // 连接已经不在时,无障碍服务至少能自己关掉;电池白名单和修改系统设置的授权只能靠连接收回
-        if (result != PermissionResult.Done && a11yApplied) {
-            runCatching { ScreenAccessibility.instance.value?.disableSelf() }
-        }
-        control.unpair()
-    }
-
     /** 开机后按已生效的「重启后自动恢复」重新打开无线调试并重起助手;不需要动手时返回 null。 */
     suspend fun restoreAfterBoot(): RestoreOutcome? {
         // 用户暂停了 Mika:开机也不替他打开无线调试、不重起助手

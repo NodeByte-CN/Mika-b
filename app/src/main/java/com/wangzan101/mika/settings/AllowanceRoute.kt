@@ -32,7 +32,6 @@ internal data class AllowanceRoute(
                 "Kimi" -> AllowanceRoute(AllowanceSource.Kimi, "https://platform.kimi.com/console/account")
                 "硅基流动" -> AllowanceRoute(AllowanceSource.SiliconFlow, "https://cloud.siliconflow.cn/expensebill")
                 "OpenRouter" -> AllowanceRoute(AllowanceSource.OpenRouter, "https://openrouter.ai/settings/credits")
-                "OpenDesign Go" -> AllowanceRoute(dashboard = "https://open-design.ai/cloud/dashboard")
                 "通义千问" -> AllowanceRoute(dashboard = "https://bailian.console.aliyun.com/")
                 // 个人版用量页;没有查剩余额度的接口
                 "阿里云百炼 Token Plan" -> AllowanceRoute(dashboard = "https://bailian.console.aliyun.com/cn-beijing/subscription/token-plan/personal/usage-detail")

@@ -80,7 +80,7 @@ class BuiltinShellManager(context: Context, private val hub: HelperHub, private 
     val shizuku = ShizukuController(app, hub, scope) { engine.shizukuChanged() }
 
     private val _transport = MutableStateFlow(
-        ShellTransport.parse(app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_TRANSPORT, null)),
+        ShellTransport.Auto,
     )
     val transport: StateFlow<ShellTransport> = _transport.asStateFlow()
 
@@ -236,7 +236,8 @@ class BuiltinShellManager(context: Context, private val hub: HelperHub, private 
         }
 
         override fun transport(): ShellTransport =
-            ShellTransport.parse(prefs.getString(KEY_TRANSPORT, null))
+            // 设置里不再选:Shizuku 就绪就优先用,用不了退回无线调试
+            ShellTransport.Auto
 
         override fun setTransport(transport: ShellTransport) {
             prefs.edit().putString(KEY_TRANSPORT, transport.name).apply()

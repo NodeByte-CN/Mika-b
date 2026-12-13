@@ -365,7 +365,13 @@ internal fun VoiceHubSection(
     val ttsName = snapshot.nameOf(selections.tts)
     val realtimeName = snapshot.nameOf(selections.realtime)
     GroupLabel(stringResource(R.string.voice_hub_group))
-    GroupCard(Modifier.testTag("voice-hub")) {
+    // 语音服务是下面三项的来源账号:先接入才有得选,单独一张卡放在最上面
+    GroupCard {
+        ListRow(MikaIcons.Cloud, stringResource(R.string.voice_hub_services),
+            stringResource(R.string.voice_hub_services_sub, voiceServiceCount(snapshot, providers)),
+            first = true, onClick = onServices, modifier = Modifier.testTag("voice-hub-services")) { RowChevron() }
+    }
+    GroupCard(Modifier.testTag("voice-hub"), note = stringResource(R.string.voice_hub_footer)) {
         ListRow(MikaIcons.Mic, stringResource(R.string.voice_hub_stt), sttLine, first = true, onClick = onStt,
             modifier = Modifier.testTag("voice-hub-stt")) { RowChevron() }
         ListRow(MikaIcons.Sound, stringResource(R.string.voice_hub_tts),
@@ -381,11 +387,6 @@ internal fun VoiceHubSection(
             if (needsSetup) StatusPill(stringResource(R.string.voice_hub_setup), PillTone.Warn)
             RowChevron()
         }
-    }
-    GroupCard(Modifier.padding(top = 8.dp), note = stringResource(R.string.voice_hub_footer)) {
-        ListRow(MikaIcons.Key, stringResource(R.string.voice_hub_services),
-            stringResource(R.string.voice_hub_services_sub, voiceServiceCount(snapshot, providers)),
-            first = true, onClick = onServices, modifier = Modifier.testTag("voice-hub-services")) { RowChevron() }
     }
 }
 

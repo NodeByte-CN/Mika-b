@@ -27,6 +27,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.IOException
+import java.util.concurrent.TimeUnit
 
 class DiscordStoreAndChannelTest {
 
@@ -321,6 +322,43 @@ class DiscordStoreAndChannelTest {
         } finally {
             server.shutdown()
         }
+    }
+
+    // 离线期间积了不止一页(一次最多给 100 条):接着往前翻到上次收过的那条为止,更早的也照旧从旧到新收下
+    @Test fun reconnectCatchesUpABacklogLongerThanOnePage() = runTest {
+        val server = MockWebServer()
+        server.start()
+        try {
+            val store = DiscordStore(tmp.newFolder(), passthroughCipher).apply { saveAccount(sampleAccount()) }
+            val received = mutableListOf<ChannelInput>()
+            val channel = DiscordChannel(
+                DiscordApi(OkHttpClient(), baseUrl = server.url("/api/v10").toString().trimEnd('/')),
+                store, images(false), { 1024L }, { "images failed" },
+            )
+            channel.start(ChannelInputSink { received += it })
+            channel.handleIncoming(dm("1000", "seen live"))
+            channel.acknowledge("1000")
+            received.clear()
+            // 带 after 时接口给紧挨着那条之后的一页(从新到旧):第一页给满了,用这一页最新那条接着往后翻,第二页不满就是取完了
+            server.enqueue(MockResponse().setBody(historyPage((1100 downTo 1001).toList())))
+            server.enqueue(MockResponse().setBody(historyPage(listOf(1102, 1101))))
+
+            channel.catchUp()
+
+            assertEquals((1001..1102).map(Int::toString), received.map { (it as ChannelInput.Text).messageId })
+            assertEquals("1102", store.catchUpCursor())
+            val first = checkNotNull(server.takeRequest(10, TimeUnit.SECONDS))
+            assertEquals("/api/v10/channels/dm1/messages?after=1000&limit=100", first.path)
+            val second = checkNotNull(server.takeRequest(10, TimeUnit.SECONDS))
+            assertEquals("/api/v10/channels/dm1/messages?after=1100&limit=100", second.path)
+        } finally {
+            server.shutdown()
+        }
+    }
+
+    /** 接口给的一页私信历史(从新到旧):[ids] 依次是主人消息的编号。 */
+    private fun historyPage(ids: List<Int>) = ids.joinToString(",", "[", "]") {
+        """{"id":"$it","channel_id":"dm1","author":{"id":"owner1","username":"alice"},"content":"task $it"}"""
     }
 
     @Test fun freshBindingDoesNotReplayHistory() = runTest {

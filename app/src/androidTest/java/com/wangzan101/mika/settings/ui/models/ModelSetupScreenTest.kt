@@ -1,5 +1,6 @@
 package com.wangzan101.mika.settings.ui.models
 
+import com.wangzan101.mika.core.agent.ContextLimits
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -75,6 +76,7 @@ class ModelSetupScreenTest {
         saveUntested = { calls += "save untested" },
         openProvider = { calls += "provider $it" }, pickRole = { calls += "role $it" }, next = { calls += "next" },
         openUsage = { calls += "usage" }, openDecision = { calls += "decision" }, openSignIn = { calls += "signin $it" },
+        openAdvanced = { calls += "advanced" }, openWebSearch = { calls += "web search" },
     )
 
     private val form = AddForm.of(ProviderPresets.all.first()).copy(apiKey = "sk")
@@ -140,18 +142,31 @@ class ModelSetupScreenTest {
         assertEquals(listOf("open form", "provider p2", "role Vision", "next"), calls)
     }
 
-    @Test fun settingsPageShowsAllThreeRolesWithoutBottomButton() {
+    /** 模型页只列主模型和看图模型,网页搜索和「高级设置」各一行;轻量模型在高级设置里。 */
+    @Test fun settingsPageShowsMainAndVisionWithoutBottomButton() {
         show(connected(RoleChoices(main = "c1", vision = RoleChoice.Off, light = RoleChoice.SameAsMain)), onboarding = false)
         compose.onNodeWithText(ModelsCopy.TITLE).assertIsDisplayed()
         compose.onNodeWithText(ModelsCopy.LEAD).assertDoesNotExist()
         // 改动当场生效,左上角返回就行
         compose.onNodeWithTag("setup-next").assertDoesNotExist()
-        ModelRole.entries.forEach { compose.onNodeWithText(ModelsCopy.roleLabel(it)).assertIsDisplayed() }
+        PAGE_ROLES.forEach { compose.onNodeWithText(ModelsCopy.roleLabel(it)).assertIsDisplayed() }
         compose.onNodeWithText(ModelsCopy.OFF).assertIsDisplayed()
         compose.onNodeWithText(ModelsCopy.OFF_NOTE).assertIsDisplayed()
+        compose.onNodeWithTag("role-light").assertDoesNotExist()
+        compose.onNodeWithTag("models-decision").assertDoesNotExist()
+        compose.onNodeWithTag("models-web-search").performScrollTo().performClick()
+        compose.onNodeWithTag("models-advanced").performScrollTo().performClick()
+        assertEquals(listOf("web search", "advanced"), calls)
+    }
+
+    /** 高级设置页:轻量模型、决策模型的入口都在。 */
+    @Test fun advancedPageHoldsLightModelAndDecision() {
+        val ui = connected(RoleChoices(main = "c1", vision = RoleChoice.Off, light = RoleChoice.SameAsMain))
+        compose.setContent { MikaTheme { androidx.compose.foundation.layout.Column { AdvancedModelsContent(ui, actions) } } }
         compose.onNodeWithText(ModelsCopy.SAME_AS_MAIN).assertIsDisplayed()
         compose.onNodeWithTag("role-light").performClick()
-        assertEquals(listOf("role Light"), calls)
+        compose.onNodeWithTag("models-decision").performClick()
+        assertEquals(listOf("role Light", "decision"), calls)
     }
 
     @Test fun settingsShowsSelectedTtsModelInTheSameRoleCardStyle() {
@@ -165,8 +180,9 @@ class ModelSetupScreenTest {
                 )
             }
         }
+        // 模型名和服务商在同一行副标题里(「tts-a · DeepSeek」)
         compose.onNodeWithTag("role-voice").performScrollTo()
-            .assertTextContains("tts-a").assertTextContains("DeepSeek").performClick()
+            .assertTextContains("tts-a", substring = true).assertTextContains("DeepSeek", substring = true).performClick()
         assertEquals(listOf("voice"), calls)
     }
 
@@ -253,15 +269,9 @@ class ModelSetupScreenTest {
         compose.onNodeWithText(UsageCopy.TITLE).assertDoesNotExist()
     }
 
-    @Test fun decisionModelHasAnIndependentSettingsEntry() {
-        show(connected(), onboarding = false)
-        compose.onNodeWithText("决策模型 · Jev").performScrollTo().performClick()
-        assertEquals(listOf("decision"), calls)
-    }
-
     @Test fun decisionModelIsNotAnOnboardingRequirement() {
         show(connected(), onboarding = true)
-        compose.onNodeWithText("决策模型 · Jev").assertDoesNotExist()
+        compose.onNodeWithTag("models-decision").assertDoesNotExist()
         compose.onNodeWithTag("setup-next").assertIsEnabled()
     }
 
@@ -285,9 +295,13 @@ class ModelSetupScreenTest {
         assertTrue(store.use(ModelRole.Main, p.id, id, caps))
         compose.setContent { MikaTheme { ModelSetupScreen(store, onboarding = false, onBack = {}, onDone = {}) } }
         for (role in ModelRole.entries) {
+            // 轻量模型在「高级设置」里选
+            val viaAdvanced = role !in PAGE_ROLES
+            if (viaAdvanced) compose.onNodeWithTag("models-advanced").performScrollTo().performClick()
             compose.onNodeWithTag("role-${role.name.lowercase()}").performScrollTo().performClick()
             openFormAndGoBack(ModelsCopy.roleName(role))
             compose.onNodeWithContentDescription("返回").performClick()
+            if (viaAdvanced) compose.onNodeWithContentDescription("返回").performClick()
         }
     }
 
@@ -297,10 +311,15 @@ class ModelSetupScreenTest {
         val p = store.connect("Local", deepseek.kind, "https://local.test/v1", null, listOf(ListedModel(id)))
         for (role in ModelRole.entries) assertTrue(store.use(role, p.id, id, caps))
         compose.setContent { MikaTheme { ModelSetupScreen(store, onboarding = false, onBack = {}, onDone = {}) } }
+        compose.onNodeWithTag("models-advanced").performScrollTo().performClick()
         for (role in ModelRole.entries) {
+            // 故障转移链在「高级设置」里的「备用模型」子页
+            compose.onNodeWithTag("models-fallbacks").performScrollTo().performClick()
             compose.onNodeWithText("${ModelsCopy.roleName(role)} 故障转移链").performScrollTo().performClick()
             compose.onNodeWithTag("role-fallback-${role.name.lowercase()}-0").performScrollTo().performClick()
             openFormAndGoBack(ModelsCopy.fallbackLabel(role, 0))
+            compose.onNodeWithContentDescription("返回").performClick()
+            compose.awaitOne("备用模型").assertIsDisplayed()
             compose.onNodeWithContentDescription("返回").performClick()
         }
     }
@@ -310,6 +329,7 @@ class ModelSetupScreenTest {
         val provider = store.connect("Test", deepseek.kind, "https://example.test/v1", null, listOf(ListedModel("m")))
         store.use(ModelRole.Main, provider.id, "m", caps.copy(contextTokens = 32_000))
         compose.setContent { MikaTheme { ModelSetupScreen(store, onboarding = false, onBack = {}, onDone = {}) } }
+        compose.onNodeWithTag("models-advanced").performScrollTo().performClick()
         val open = compose.onNodeWithTag("context-main")
         val window = compose.onNodeWithTag("context-window")
         val trigger = compose.onNodeWithTag("context-trigger")
@@ -324,8 +344,10 @@ class ModelSetupScreenTest {
             save.assertIsNotEnabled()
         }
         window.performTextReplacement("1000000")
-        preview.assertTextContains("967000", substring = true)
-        for (invalid in listOf("499999", "980001", "+600000")) {
+        // 触发点、可填范围按和页面同一条规则算(窗口扣掉回复上限的预留,见 ContextLimits),预留改了测试不用跟着改数
+        val limits = ContextLimits.of(1_000_000)
+        preview.assertTextContains(limits.trigger.toString(), substring = true)
+        for (invalid in listOf((limits.minTrigger - 1).toString(), (limits.usable + 1).toString(), "+600000")) {
             trigger.performTextReplacement(invalid)
             save.assertIsNotEnabled()
         }

@@ -222,19 +222,36 @@ fun ProviderStore.ttsModel(choice: VoiceChoice, capabilities: TtsCapabilities): 
     }
 }
 
+/** 能拿来生成图片的服务商：填地址和 Key 的几类。Anthropic 和账号登录的几家不能出图，不列。 */
+fun Provider.canGenerateImages(): Boolean = kind == ProviderConfig.Kind.OpenAiCompat ||
+    kind == ProviderConfig.Kind.Gemini || kind == ProviderConfig.Kind.OpenAiResponses
+
+/** 已有服务商出图走哪种接口：Gemini 走 Gemini 图像，其他走 OpenAI Images。 */
+fun Provider.imageProtocol(): ImageProtocol =
+    if (kind == ProviderConfig.Kind.Gemini) ImageProtocol.GeminiImage else ImageProtocol.OpenAiImages
+
 /**
- * 图片生成用的模型:地址、Key、请求头都取这家服务商;不套对话模型的计量(图片用量由调用方另记)。
- * 服务商、模型或协议缺失时为 null。图比一句话慢,读超时放到 180 秒。
+ * 图片生成用的模型。[choice] 指向用户在图片页添加的服务时，地址、Key 取那个服务([settings]);
+ * 否则取已添加的服务商(地址、Key、请求头)。不套对话模型的计量(图片用量由调用方另记)。
+ * 服务或模型缺失、服务商不能出图时为 null。图比一句话慢,读超时放到 180 秒。
  */
-fun ProviderStore.imageModel(choice: ImageChoice, capabilities: ImageCapabilities): ImageModel? {
-    val p = provider(choice.providerId) ?: return null
+fun ProviderStore.imageModel(choice: ImageChoice, capabilities: ImageCapabilities, settings: ImageModelSettings? = null): ImageModel? {
     if (choice.model.isBlank()) return null
     val client = modelHttp.newBuilder().readTimeout(180, TimeUnit.SECONDS).build()
+    settings?.service(choice.providerId)?.let { service ->
+        val key = settings.serviceKey(service.id)
+        val header = headers(null, ModelSession.fresh())
+        return when (service.protocol) {
+            ImageProtocol.OpenAiImages -> OpenAiImagesModel(service.baseUrl, key, choice.model, capabilities, client, header)
+            ImageProtocol.GeminiImage -> GeminiImageModel(service.baseUrl, key.orEmpty(), choice.model, capabilities, client, header)
+        }
+    }
+    val p = provider(choice.providerId)?.takeIf { it.canGenerateImages() } ?: return null
     val header = headers(p.sessionHeader, ModelSession.fresh())
     // 服务商存着多把 Key 时每次生成现取池里的一把,被拒(429/401/403)记账换下一把;整串连起来的 Key 绝不当成一把发出去
     val pool = keyRotation(p.id)
     val key = pool?.nextKey?.invoke() ?: providerKeys(p.id).firstOrNull()
-    return when (choice.protocol) {
+    return when (p.imageProtocol()) {
         ImageProtocol.OpenAiImages -> OpenAiImagesModel(p.baseUrl, key, choice.model, capabilities, client, header,
             keySupplier = pool?.nextKey, keyLedger = pool?.keyLedger)
         ImageProtocol.GeminiImage -> GeminiImageModel(p.baseUrl, key.orEmpty(), choice.model, capabilities, client, header,
@@ -243,19 +260,22 @@ fun ProviderStore.imageModel(choice: ImageChoice, capabilities: ImageCapabilitie
 }
 
 /**
- * 视频生成用的模型:只有选择对得上一家能生成视频的服务商([VideoProviders.resolve] 为 Ready)才建;
- * 地址、Key、请求头取这家服务商,协议和模型能力由它的 [com.wangzan101.mika.core.model.VideoBackend] 决定。
+ * 视频生成用的模型:只有选择对得上一家能生成视频的服务([VideoProviders.resolve] 为 Ready)才建。
+ * 已添加的服务商取它的地址、Key、请求头;在视频页添加的服务取 [settings] 里存的地址和 Key。
+ * 协议和模型能力由选中的 [com.wangzan101.mika.core.model.VideoBackend] 决定。
  * 不套对话模型的计量。没有 Key 或 Key 含有不能放进请求头的字符时为 null。提交和轮询都是短请求,结果另行下载。
  */
-fun ProviderStore.videoModel(choice: VideoChoice?): VideoModel? {
-    val ready = VideoProviders.resolve(choice, providers.value) as? VideoSelection.Ready ?: return null
-    val p = ready.target.provider
-    val pool = keyRotation(p.id)
-    val key = (pool?.nextKey?.invoke() ?: providerKeys(p.id).firstOrNull())
-        ?.trim()?.takeIf { it.isNotEmpty() && ApiKeyText.isHeaderLegal(it) } ?: return null
+fun ProviderStore.videoModel(choice: VideoChoice?, settings: VideoSettings? = null): VideoModel? {
+    val ready = VideoProviders.resolve(choice, providers.value, settings?.state?.value?.services.orEmpty())
+        as? VideoSelection.Ready ?: return null
+    val target = ready.target
+    val p = target.provider
+    val pool = p?.let { keyRotation(it.id) }
+    val raw = if (p == null) settings?.serviceKey(target.id) else pool?.nextKey?.invoke() ?: providerKeys(p.id).firstOrNull()
+    val key = raw?.trim()?.takeIf { it.isNotEmpty() && ApiKeyText.isHeaderLegal(it) } ?: return null
     val client = modelHttp.newBuilder().readTimeout(60, TimeUnit.SECONDS).build()
-    val header = headers(p.sessionHeader, ModelSession.fresh())
-    return ready.target.backend.create(VideoEndpoint(p.baseUrl.trim(), key, ready.model, client, header, pool?.nextKey, pool?.keyLedger))
+    val header = headers(p?.sessionHeader, ModelSession.fresh())
+    return target.backend.create(VideoEndpoint(target.baseUrl.trim(), key, ready.model, client, header, pool?.nextKey, pool?.keyLedger))
 }
 
 /**

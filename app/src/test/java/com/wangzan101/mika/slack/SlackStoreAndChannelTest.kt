@@ -26,6 +26,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.IOException
+import java.util.concurrent.TimeUnit
 
 class SlackStoreAndChannelTest {
 
@@ -319,6 +320,47 @@ class SlackStoreAndChannelTest {
             val request = server.takeRequest()
             assertTrue(request.path!!.startsWith("/api/conversations.history?channel=D_DM&oldest=1700000000.000100"))
             assertEquals(listOf("first", "second"), received.map { (it as ChannelInput.Text).text })
+        } finally {
+            server.shutdown()
+        }
+    }
+
+    // 离线期间积了不止一页(has_more 为真):把这一页最旧那条的 ts 当 latest 接着往前翻,更早的也照旧从旧到新收下
+    @Test fun reconnectCatchesUpABacklogLongerThanOnePage() = runTest {
+        val server = MockWebServer()
+        server.start()
+        try {
+            val store = SlackStore(tmp.newFolder(), passthroughCipher).apply { saveAccount(sampleAccount()) }
+            val received = mutableListOf<ChannelInput>()
+            val channel = SlackChannel(
+                SlackApi(OkHttpClient(), baseUrl = server.url("/api").toString().trimEnd('/')),
+                store, images(false), { 1024L }, { "images failed" },
+            )
+            channel.start(ChannelInputSink { received += it })
+            val account = checkNotNull(store.current())
+            channel.stageIncoming(dm("Ev1", "seen live").copy(ts = "1700000000.000100"), account)
+            channel.drainIncoming(account)
+            received.clear()
+            // 接口按新到旧给;第 n 条消息的 ts 是 1700000000+n 秒
+            fun historyPage(numbers: List<Int>, more: Boolean) =
+                """{"ok":true,"has_more":$more,"messages":[""" + numbers.joinToString(",") { n ->
+                    """{"type":"message","user":"U_OWNER","text":"task $n","ts":"${1700000000L + n}.000000"}"""
+                } + "]}"
+            server.enqueue(MockResponse().setBody(historyPage((102 downTo 3).toList(), more = true)))
+            server.enqueue(MockResponse().setBody(historyPage(listOf(2, 1), more = false)))
+
+            channel.catchUp(account)
+            channel.drainIncoming(account)
+
+            assertEquals((1..102).map { "task $it" }, received.map { (it as ChannelInput.Text).text })
+            assertEquals("1700000102.000000", store.catchUpCursor())
+            val first = checkNotNull(server.takeRequest(10, TimeUnit.SECONDS))
+            assertEquals("/api/conversations.history?channel=D_DM&oldest=1700000000.000100&limit=100", first.path)
+            val second = checkNotNull(server.takeRequest(10, TimeUnit.SECONDS))
+            assertEquals(
+                "/api/conversations.history?channel=D_DM&oldest=1700000000.000100&limit=100&latest=1700000003.000000",
+                second.path,
+            )
         } finally {
             server.shutdown()
         }

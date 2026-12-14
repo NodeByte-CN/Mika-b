@@ -17,6 +17,7 @@ import com.wangzan101.mika.core.learn.knowledge.GuideCatalog
 import com.wangzan101.mika.core.run.record.RunSink
 import com.wangzan101.mika.record.RunStore
 import com.wangzan101.mika.settings.FeatureFlags
+import com.wangzan101.mika.settings.MemorySwitches
 import kotlinx.coroutines.CancellationException
 import androidx.webkit.WebViewCompat
 import com.wangzan101.mika.cap.web.LazyWebPort
@@ -94,8 +95,8 @@ internal suspend fun TaskRun.assembleMemory(m: RunModels, ph: RunPhone): RunMemo
     // 装了哪些 App:每个任务读一次,读不到就当没有;参考资料用
     val apps = try { phoneScreen.listApps() } catch (e: CancellationException) { throw e } catch (e: Exception) { emptyList() }
     val speed = FeatureFlags.get(service).speedFlags()
-    // 记忆与个人技能:进程内同一份;总开关关着就不给记忆(不检索、不注入、不提取、没有记忆工具)
-    val switches = memoryRuntime.settings().switches.value.let { sw ->
+    // 记忆与个人技能:进程内同一份;记忆一直用,只有评测和访客按次关
+    val switches = MemorySwitches().let { sw ->
         sw.copy(learnSkills = env.evalHooks.learnSkills ?: sw.learnSkills, autoRemember = env.evalHooks.rememberMemory ?: sw.autoRemember)
     }.let { sw ->
         // 不是主人在说话:和记忆总开关关着一样(不检索、不注入、不提取、没有记忆工具),也不学技能、不记任务摘要
@@ -185,7 +186,6 @@ internal suspend fun TaskRun.lendPage(a: RunAssembly, m: RunModels, ph: RunPhone
 }
 
 internal suspend fun TaskRun.assemblePrompt(a: RunAssembly, priorTurns: List<Turn>): RunPrompt {
-    val tokenBudget = a.tokenBudget
     // 这个对话里用户发来的屏幕(跟着对话存在工作区里)
     val userScreens = (service.application as MikaApp).userScreens.source(conversationId)
     // 人格是设置里选的在用的那一套,对所有对话一样;条件检查是内部只读 JSON 检查,不继承人格。
@@ -216,7 +216,7 @@ internal suspend fun TaskRun.assemblePrompt(a: RunAssembly, priorTurns: List<Tur
     val runSpec = RunSpec(RunId(key), goal, conversationId,
         priorTurns,
         provenance, if (conditionCheck) setOf("web", "sandbox") else null, readOnly = conditionCheck,
-        stepBudget = stepLimit, tokenBudget = tokenBudget, preauthorizedCallNumber = preauthorizedCallNumber,
+        stepBudget = stepLimit, preauthorizedCallNumber = preauthorizedCallNumber,
         // 条件检查只读、不装小应用,限定只给写入的那一次
         miniappScope = miniappScope.takeIf { !conditionCheck }, miniappFeed = miniappFeed.takeIf { !conditionCheck },
         guest = guest)

@@ -160,9 +160,6 @@ class ChatViewModel(
     /** 正在跟用户学习时不另开任务，也不把这句话记成已经开始。 */
     internal val teaching: () -> Boolean = { false },
     internal val onTeachingBlocked: () -> Unit = {},
-    /** 用户暂停了 Mika:这句话不发出去(不进前台、不开任务),提示一声。 */
-    internal val paused: () -> Boolean = { false },
-    internal val onPausedBlocked: () -> Unit = {},
     /** 朗读一条回答;没配置声音模型时不做。 */
     private val speakText: suspend (String) -> Unit = {},
     private val stopVoice: () -> Unit = {},
@@ -453,7 +450,6 @@ class ChatViewModel(
 
     // ChatConversationOps
     fun switchTo(conversationId: String) = chats.switchTo(conversationId)
-    fun openWorkflowConversation(conversationId: String) = chats.openWorkflowConversation(conversationId)
     fun openConversationAt(id: String, target: ChatTarget) = chats.openConversationAt(id, target)
 
     /** 这个对话的语音通话记录(聊天页画通话起止线用);没有对话为空。 */
@@ -583,14 +579,10 @@ class ChatViewModel(
     // ChatNoteOps
     fun noteText(note: MemoryNote): String = noting.noteText(note)
     fun undoNote(runId: String, note: MemoryNote) = noting.undoNote(runId, note)
-    fun approveNote(runId: String, note: MemoryNote) = noting.approveNote(runId, note)
-    fun rejectNote(runId: String, note: MemoryNote) = noting.rejectNote(runId, note)
     fun usedMemoryTexts(ids: List<String>): List<String> = noting.usedMemoryTexts(ids)
     fun viewSkill(note: SkillNote) = noting.viewSkill(note)
     fun restoreSkill(runId: String, note: SkillNote) = noting.restoreSkill(runId, note)
     fun deleteSkill(runId: String, note: SkillNote) = noting.deleteSkill(runId, note)
-    fun restoreRoute(runId: String, note: SkillNote) = noting.restoreRoute(runId, note)
-    fun deleteRoute(runId: String, note: SkillNote) = noting.deleteRoute(runId, note)
 
     companion object {
         const val DONE_LINGER_MS = 3_000L

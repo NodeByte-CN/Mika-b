@@ -1,5 +1,6 @@
 package com.wangzan101.mika.task
 
+import com.wangzan101.mika.core.safety.gate.ConfirmationGate
 import com.wangzan101.mika.core.agent.RetryingChatModel
 import com.wangzan101.mika.diag.MikaLog
 import android.os.Build
@@ -78,21 +79,8 @@ internal suspend fun TaskRun.assembleAgent(a: RunAssembly, m: RunModels, ph: Run
     val basePrompt = pr.basePrompt
     val personaLabel = pr.personaLabel
     val runSpec = pr.runSpec
-    val runApproval = t.runApproval
     val promptHook = t.promptHook
     val tools = t.tools
-    // 主动能力从通知里攒下、够格带进任务的那一段:只给用户在手机上发起的任务(不给定时、渠道、电脑交来的,也不给条件检查和子任务);
-    // 主动能力没开时不去碰它(连对象都不建)
-    val observed = if (OriginCapabilities.of(provenance).notices && !conditionCheck && FeatureFlags.get(service).proactive()) {
-        try {
-            (service.application as MikaApp).proactive.observedForTasks()
-        } catch (e: kotlinx.coroutines.CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            MikaLog.w(TAG, "could not read what was gathered from notifications: ${e.javaClass.simpleName}")
-            null
-        }
-    } else null
 
     // 开局的小应用索引(设计稿 §10.2):用户在场的来源列全部、数据来源的 Run 只列它自己那个;绑定了小应用的对话后面接它的名片。
     // 定时、条件检查不给(子任务的循环在 RunToolStage 里另建,也不给);读不出来就当没有,不挡任务
@@ -125,12 +113,8 @@ internal suspend fun TaskRun.assembleAgent(a: RunAssembly, m: RunModels, ph: Run
         maxSteps = env.evalHooks.maxSteps ?: runSpec.stepBudget ?: AgentLoop.UNLIMITED_STEPS,
         reviewFinalAnswer = false,
         inputTimeoutMs = TaskService.INPUT_TIMEOUT_MS,
-        // 询问 / 自主:询问时只有花钱的一步先问(有确认关卡和 request_confirmation);自主时连付款也不问。
-        // 开工时询问、中途换成自主的,下一步起不再问;开工时自主的,换成询问留给下一个任务
-        confirmations = runApproval.gate(),
-        approvals = runApproval,
-        autonomous = runApproval.startedAutonomous,
-        observed = observed,
+        // 付款一律先问(确认关卡和 request_confirmation);不再有「自主模式」
+        confirmations = ConfirmationGate(),
         deskNote = brief,
         deskWords = withContext(Dispatchers.IO) {
             val store = com.wangzan101.mika.chat.ConversationStore.shared(service)

@@ -6,7 +6,7 @@
 
 - 按 `spec.capabilities` 选能力;无人在场的运行去掉追问、确认、接管、建定时、改画像这几个工具;只读运行只留只读工具(外加网页打开地址)。
 - 通用工具(`core/general/`)一直都在:`ask_user`、`hand_to_user`、`handle_obstacle`、`end_not_done`、`wait`、`view_past_screens` 等。
-  条件满足才提供的:`request_confirmation`(花钱前请用户同意;有确认关卡才有:询问模式、有人在场时)、记忆工具(「使用记忆」打开才有)、知识与技能查阅(有知识目录才有,`LookupTools`)、`schedule_task`、`spawn_agent`、`history_read`(有运行记录、之前有记过运行的轮次才有)、`notices_read`(读这两天的通知原文,和存着的各天、各周、各月的归纳;主动能力的「任务里可以问通知」开着、任务是机主自己的(手机上、渠道私聊、定时)才有)、`web_search`(用户在设置里配好网页搜索服务才有;没配时走浏览器)、`web_fetch`(不开浏览器直接取一页的文字;网页搜索选了 Ollama 时先经 Ollama 取,没取到再直接取;取不到正文时让模型改用浏览器)。
+  条件满足才提供的:`request_confirmation`(花钱前请用户同意;有确认关卡才有:询问模式、有人在场时)、记忆工具(访客模式和评测关掉记忆时没有)、知识与技能查阅(有知识目录才有,`LookupTools`)、`schedule_task`、`spawn_agent`、`history_read`(有运行记录、之前有记过运行的轮次才有)、`notices_read`(读这两天的通知原文,和存着的各天、各周、各月的归纳;主动能力开着、任务是机主自己的(手机上、渠道私聊、定时)才有)、`web_search`(用户在设置里配好网页搜索服务才有;没配时走浏览器)、`web_fetch`(不开浏览器直接取一页的文字;网页搜索选了 Ollama 时先经 Ollama 取,没取到再直接取;取不到正文时让模型改用浏览器)。
 
 除下面几节的 phone、web、sandbox 外,`core/cap/` 下还有:`audio/`(文字合成成音频、存进音乐库;没配声音模型不装)、`image/`(生成、改图、存相册;没配图片模型不装)、`video/`(见「视频」)、`transcribe/`(把工作区里的音频文件转成文字)、`phonedata/`(不经界面直接读写短信、通话记录、联系人、日历、媒体、剪贴板、系统设置等,权限由内置助手一次授好)、`devicefiles/`(列出手机上的文件、记目录用途)、`root/`(已 root 且用户打开时的 root 命令)、`wechat/`(把结果发到机主微信)、`mcp/`(MCP 客户端,接用户在「MCP 服务器」里加的服务)。
 AI 电话能力在 `core/calls/`(§19([calls.md](calls.md)))。
@@ -125,7 +125,7 @@ AI 电话能力在 `core/calls/`(§19([calls.md](calls.md)))。
 - **读与操作**:无障碍服务(`app/a11y/MikaAccessibilityService.kt` → `app/cap/phone/a11y/ScreenAccessibility.kt`)按屏读控件树、在指定屏上做手势。
   每次读屏先按控件树判它够不够用(`core/screen/uistate/TreeQuality.kt`):有名字的元素够多、控件大多有名字、App 窗口里没有一大块一个字也没有的区域,才算明显够用,不识别文字;拿不准时用随 APK 自带的文字识别(`app/cap/phone/a11y/PhoneOcr.kt`)读一次,树里没有的字补出三行以上就算缺了一块(partial);树缺了一块或读不到(unusable)时一定识别文字(看不到图的主模型、回答来源和核查、`phone_collect` 都靠它);防截屏页面不识别。
   补上的字(`core/screen/uistate/VisibleText.kt`)先去掉认错的行(置信度低、全是符号、以中文为主的屏上零碎的西文数字串),每行带 0–999 的位置和点击中心;树不够用时读屏结果写上 `treeQuality` 和一句提示:按屏上文字的中心点,没有字的控件(图标、图片、输入框)用看图定位,要往框里打字就给输入它的点或在 element 里说是哪个框,看整屏描述只在看不懂是什么页面时用(它慢好几倍,不拿来找一个控件)。
-  主模型能看图、开了「先读元素,必要时看图」时还附上画面。
+  主模型能看图、读不清时(「先读元素,必要时看图」已转正)还附上画面。
   识别文字前先等画面停稳(自绘界面几乎不发无障碍事件,事件安静了画面可能还在过渡),认的过程中换了整页就按新的一页再认一次,局部在动(动图头像、光标)照用(`app/cap/phone/a11y/StillFrameRead.kt`);树在读的过程中变了也照样识别。
   树不够用而一行字也没读到时,读屏结果写 `ocr`(empty、illegible、timeout、unavailable、failed),提示改为用看图定位找输入框和按钮。
   输入一般直接写进输入框,网页类编辑区用剪贴板粘贴,用完把用户原来的剪贴板还回去。
@@ -147,7 +147,7 @@ AI 电话能力在 `core/calls/`(§19([calls.md](calls.md)))。
   双指手势只让时长浮动。
   控件自己的点击、滚动动作(`ACTION_CLICK`、`ACTION_SCROLL_*`)和输入不受影响。
   `GesturePacing.Instant` 和以前完全一样(测试用)。
-- **操作节奏**(设置 › 任务运行 › 操作节奏,`core/cap/phone/OperatingPace.kt`,存在 `FeatureFlags.operatingPace`):手势三种都像人,另外三样按它来——「快」(`FAST`,默认:动作之间不另停、打字一次写入、不设屏数上限;限制浏览快慢的 App 由按应用覆盖预置的「像人」照旧放慢)、「标准」(`STANDARD`:打字一段一段、动作之间稍停)、「像人」(`HUMAN`:所有 App 都按慢的那一套停留和打字)。
+- **操作节奏**(设置 › 手机操作 › 做事时 › 操作节奏,`core/cap/phone/OperatingPace.kt`,存在 `FeatureFlags.operatingPace`):手势三种都像人,另外三样按它来——「快」(`FAST`,默认:动作之间不另停、打字一次写入、不设屏数上限;限制浏览快慢的 App 由按应用覆盖预置的「像人」照旧放慢)、「标准」(`STANDARD`:打字一段一段、动作之间稍停)、「像人」(`HUMAN`:所有 App 都按慢的那一套停留和打字)。
   每个任务开头读一次(`TaskRun`),评测和真机验收经 `EvalHooks.operatingPace` 覆盖,缺省用「快」(`-e evalPace` / `-e livePace` 换成 `standard`、`human`),不改设置里的;核心的 `toolDispatcher` 默认 `AppPacing.Off`,`AndroidScreen` 默认 `TypingPacing.Instant`,测试照旧跑得快。
   - **打字**(`core/cap/phone/TypingPacing.kt` 纯逻辑):`AndroidScreen.typeText` 找到输入框后先按节奏一段一段写进越来越长的前缀(`ACTION_SET_TEXT`,对任何原生输入框都管用,中日韩文字照样),最后一段全文照旧交给 `typeAndVerify` 整段写入、读回核对、重试。
     拉丁字母每个字 60–170 毫秒,中日韩文字每个字 160–380 毫秒、连着的 1–3 个一起上屏(像输入法选词),标点、空格之后偶尔多停 0.3–0.9 秒;字多时几个字一段、至多 40 段,总时长至多 6 秒(限制操作快慢的 App 和「像人」:90–230 / 220–520 毫秒,停顿 0.5–1.4 秒,至多 60 段、12 秒)。
@@ -235,14 +235,14 @@ AI 电话能力在 `core/calls/`(§19([calls.md](calls.md)))。
 - 只读脚本:`web_evaluate_js` 在页面的隔离环境里运行,页面对象是只读包装,写、点、跳转一律拦下,也不能联网(fetch、XMLHttpRequest、sendBeacon、WebSocket、EventSource、new Image() 一类报 blocked_network,DevTools 上见到它发出的任何请求也让这次以错误结束;页面背后的数据用 `web_capture` 读页面自己收到的响应),密码框一类的秘密输入框读出来是 `***`(同源 iframe、shadow root、template 里的也一样),它们自己接口上只有类型、名字这类页面定好的属性照读,innerHTML 一类、含秘密 textarea 的外层元素的 textContent 一类在一份不属于任何窗口的副本上打码(不构造页面的自定义元素),秘密 textarea 的子文本节点、秘密输入框的 value 属性节点读出来也是 `***`,拿到以后脱离了页面也是;按 value 属性选元素报 invalid_selector,选择器先照 CSS 的规矩还原(转义、注释、命名空间)再判断,带 `url(` 的一律拦,`web_script` 的 `mika.query` 用同一套(`core/cap/web/ReadScript.kt`、`SelectorPolicy.kt`)。
   站点命令(网站知识里带 `/* mika-command` 头的脚本,`core/learn/knowledge/SiteCommands.kt`)经 `web_run_site_command` 同样只读运行;目前内置知识里没有站点命令,这个工具不出现。
   `web_script` 跑的脚本拿不到页面,只能经 Mika 的动作入口操作。
-- 登录状态:网站登记表 `SiteRegistry` 记访问过的站点、是否登录过、是否被验证拦过;设置 → 网站登录可打开登录、单站退出、全部退出(`app/cap/web/WebLogin.kt`)。网页接管把同一个 WebView 挪到主屏的全屏页面(`app/web/WebTakeoverActivity.kt`),表单与登录流程原样保留。
+- 登录状态:网站登记表 `SiteRegistry` 记访问过的站点、是否登录过、是否被验证拦过;设置里不再列网站、也不给退出(`app/cap/web/WebLogin.kt` 留给标签池清理用)。网页接管把同一个 WebView 挪到主屏的全屏页面(`app/web/WebTakeoverActivity.kt`),表单与登录流程原样保留。
 - 用户自己用的浏览器(侧栏「浏览器」,界面在 `app/browser/ui/BrowserScreen.kt`、`BrowserStart.kt`、`BrowserPageParts.kt`,标签在 `app/browser/UserBrowser.kt`):一个看得见的 `WebTab`,和 Agent 的标签同一个网页配置(Cookie、网页存储),在这里登录了 Mika 办事时也是登录的。
   平时它不进任何任务的标签池、不占标签上限,也不走网页接管那一次会话(`WebHandover`),任务的标签和接管照常进行;用户在页面上问 Mika 时借给那个任务(见下一条)。
   **身份**(`BrowserIdentity`):自己浏览默认手机版;在「更多」里换成电脑版的网站记在 `UserSiteModes`(`browser_site_modes.json`,子域名跟着上级走),下次也用电脑版,和 Agent 的那份(`SiteModes`)分开存;从常用网站打开还没登录的网站是「给 Mika 登录」:整个标签照 Mika 办事时那一版走(`WebDevtools.agentWantsMobile`,默认电脑版),登录留下的 Cookie 和 Mika 办事时看到的网站是同一版,顶上一条横幅「给 Mika 登录 · …」带「登录好了」(用 `LoginProbe` 看一眼:看出没登录就提示,看出已登录或看不出来就信用户、记成已登录、回起始页),页面加载完也照常自己看,看出登录好了横幅收起。
   规则只装在这个标签上(`WebDevtools.setModePolicy`,每个标签一份,null 时按 `SiteModes`),Agent 标签的身份不变。
   这个标签是用户亲手看、亲手点的(`WebDevtools.setHandOperated`):电脑版时 UA、UA-CH、身份补丁照旧,但不加视口仿真(Agent 标签用它把整页缩进视图、定死缩放),交给 WebView 自己的宽视口与总览模式,打开时整页缩进屏幕、双指能放大(`DesktopProfile.viewportCall`);换版本时经 `beforeLoad` 把 UA、宽视口和仿真换好再重新打开当前页,中途点到别的网站时由 `onPageStarted` 照规则换过来并重载。
   **起始页**:顶栏只有返回和「浏览器」;一个大搜索框(下面一行「用必应搜索」,点开可在内置引擎之间换,也可以加、删自定义引擎),输入时下面是联想(`StartPageModel.suggestions`:第一条搜这句话,像网址的是打开它;后面是最近打开里标题或网址对得上的);「常用网站」一行四格(`BrowserFavorites.combine`):用户自己加的在前,后面是站点登记表里的网站,同一网站(可注册域名)一格、打开最短的主机名,这个网站任一主机名登录着就带小绿点(下面一句「已登录，Mika 办事时也能直接用」),最后一格「＋」提示去「更多」里加;「整理」或长按进整理,图标轻轻抖(关了动画不抖),× 移除,「完成」退出。
-  常用里只记用户的改动(`browser_favorites.json`:自己加的、移除的),移除只是不显示,登记表、登录状态和 Cookie 都不动(退出在设置页「网站登录」里做)。
+  常用里只记用户的改动(`browser_favorites.json`:自己加的、移除的),移除只是不显示,登记表、登录状态和 Cookie 都不动。
   「书签」是用户存的具体网页(`PageBookmarks`,`browser_bookmarks.json`):网页「更多」里加入或移除,起始页列最近 5 条、「全部」打开书签面板,整理时可改标题、删除。
   「最近打开」是起始页列出的最近 10 页(`RecentPages`,历史最多留 500 条,同一网址不计 # 只留最近的),标题右边「全部」打开历史面板(整理时删单条、清除全部);搜索写成「搜索：<词>」,网页是网站图标、标题和网站名,右边是相对时间(「10 分钟前」「今天 11:20」「昨天」「10 月 21 日」),标题右边「清除」。
   网站的名字和图标(`SiteLooks`):页面加载完读页面声明的网站名(og:site_name、application-name),没有就取标题里的一段(首页取开头、别的页取结尾),来历更可靠的才换;图标是 WebView 收到的网站图标(`WebTab.Listener.onIcon`),缩到至多 128 像素存成 PNG;都记在主机名上,可注册域名上还没有(或更差)时也记一份,同一网站别的子域名也认得。
@@ -260,7 +260,7 @@ AI 电话能力在 `core/calls/`(§19([calls.md](calls.md)))。
   内容由应用写进同一个下载目录,超过 20 MB 的给一句提示);网页要选文件、摄像头、麦克风、定位时,用户自己看的标签弹系统选择器或问用户(同意后把对应的 Android 权限授给网页),Agent 的标签照旧拒绝。
   网页视图放在进程里:转屏、离开浏览器页再回来都接着用(离开时视图摘下、等界面回话的选文件和权限请求作废),只在用户关掉标签时关;借给任务的那一页离开时交给任务(见下)。离开时留着的标签里在播的视频、音频暂停,回来后要自己再点播放。
   从常用网站打开、Mika 叫用户去登录(`openFavorite`)时,此刻看着网页就开在新标签里,不换掉用户正在看的页。
-  清缓存(这里和设置 › 存储)经 `WebSites.clearCache`:缓存整个网页配置共用,有开着的标签用它清,没有就临时开一个看不见的标签清。
+  清缓存(这里和设置 › 备份与数据 › 存储占用)经 `WebSites.clearCache`:缓存整个网页配置共用,有开着的标签用它清,没有就临时开一个看不见的标签清。
 - **在浏览器页上问 Mika**(`app/browser/ui/BrowserPageAsk.kt` 的界面和 `PageChat`,`app/browser/PageLoans.kt`、`PageConversations.kt`、`PageAskModel.kt`):网页(不是起始页)底下多一条「✦ 问问 Mika，或让它在这页做点什么…」(PageAskBar);选中网页上的文字时,文字选择菜单里多一项「问 Mika」(`PageFrame` 包一层网页内核的选择菜单回调,点了先读出选中的字再收起菜单),选中的字挂在输入框上面,随这句话带上。
   - **这句话怎么写**:最前面一段英文说明是哪一页(`core/agent/AttachedPage.kt`:`[Web page I'm viewing in Mika's browser. It is attached to this task as your current web tab.]`、Title、URL、选中的字每行以「| 」开头、`[End of page]`),空一行后是用户的原话。
     原样存进对话、交给任务,模型看到的就是这样;只有从浏览器页开始的任务带它(插话里带着新选中的字时也写成同样一段)。
@@ -330,7 +330,7 @@ AI 电话能力在 `core/calls/`(§19([calls.md](calls.md)))。
 
 - 基于 PRoot 和 Alpine 3.22 的运行环境,随 APK 自带,App 启动时在后台离线解包(`app/cap/sandbox/RuntimePreparer.kt`、`RootfsInstaller.kt`);Mika 升级后自动重新解包。沙箱程序只有 arm64 版本,其他设备显示「此设备不支持(需要 arm64)」,模型也被告知不用这组工具。来源与构建见 `tools/sandbox/README.md`。
 - 每个对话一个工作区,沙箱里是 `/workspace`,跨消息保留;聊天里附加的文件放进 `/workspace/inbox/`;`share_file` 把文件存到手机的「下载/Mika」并在对话里显示为文件卡片;点卡片时网页、Markdown、PDF、图片和文本类文件在 App 里的查看页打开(`FileViewerActivity`,见第 15 节([ui.md](ui.md))),其余交给系统里能打开它的 App。
-- 默认联网,设置 → 高级 → 文件与计算环境里关闭「允许脚本联网」后才断网;设备无法隔离网络时,只有打开「允许脚本联网」才能运行(`AndroidSandbox`、`AdvancedSection` 的提示)。每个任务有累计运行时间预算,同一条命令反复失败会被叫停(`core/cap/sandbox/SandboxGuard.kt`)。
+- 默认联网,设置 → 高级 → 运行环境里关闭「允许脚本联网」后才断网;设备无法隔离网络时,只有打开「允许脚本联网」才能运行(`AndroidSandbox`、`AdvancedSection` 的提示)。每个任务有累计运行时间预算,同一条命令反复失败会被叫停(`core/cap/sandbox/SandboxGuard.kt`)。
 - **网络代理**:用的是设置 › 高级的「网络代理」(见architecture.md 第 12 节「网络代理」),这一页不再重复显示。只在允许联网的命令里给(`AndroidSandbox` 不联网时传空),经 `ProcRunner.env` 放进 `http_proxy`/`https_proxy`/`all_proxy`(大小写各一份)和 `no_proxy`(`LocalHosts.NO_PROXY`:本机、局域网网段和后缀直连);`https://` 代理只有这里的命令用得上。
 - **已用空间**:同一页下面一组(`SandboxUsageReader`,`app/cap/sandbox/SandboxUsage.kt`):合计、运行环境、技能、对话的工作区各占多少,再按对话列出工作区(按对话标题,对话已删掉的写「已删除的对话」,大的在前)。
   大小按目录树里的普通文件算,不跟进链接(`AndroidSandbox.treeBytes`)。
@@ -426,7 +426,6 @@ The MCP client passes each connected server's `instructions` to the model as bou
   工具参数不对、任务找不到是工具执行出错(`isError`),交回给对面的模型看;工具名不认得是协议错误。
 - `McpTaskTools`(`core/mcp/McpTaskTools.kt`):保留原有工具名、schema、MCP 提示文案与返回格式,把参数转为共用服务调用。`mika_run_task`(可带 `attachments`)/ `mika_steer_task` / `mika_task_status` / `mika_wait_task` / `mika_answer` / `mika_cancel_task` / `mika_list_tasks` / `mika_upload_file` / `mika_download_file` / `mika_export_task` 均不另存任务状态;上传、文件读取和导出与 HTTP 调同一个 `RemoteTaskService` 方法(`createUpload` / `appendUpload` / `discardUpload` / `readFile` / `export`)。付款、确认和手机接管不能被普通回答放行。
 - 另外三组手机工具由 `PhoneTools`(`core/mcp/PhoneTools.kt`)汇总,MCP 和 HTTP 共用,按构造时是否传入对应能力才注册(HTTP 发现响应对应 `device_control`、`calls`、`miniapps`、`miniapp_import`):`McpDeviceTools`(`mika_device_state`、`mika_wake_device`、`mika_unlock_device`)、`McpCallTools`(`mika_call_state`、`mika_call_dial`、`mika_call_answer`、`mika_call_hangup`、`mika_call_takeover`)、`McpMiniAppTools`(`mika_miniapp_list`、`mika_miniapp_query`、`mika_miniapp_run`、`mika_miniapp_authoring`、`mika_miniapp_open`、`mika_miniapp_save`、`mika_miniapp_import`)。
-  Mika 暂停期间,亮屏、解锁、拨号、接听和小应用的写入、保存、导入一律拒绝(`PhoneTools.PAUSE_REFUSED`,两种入口同一处)。
 - `RemoteEndpoints`(`core/remote/RemoteEndpoints.kt`):完成传输认证后的共用协议路由,持有 `RemoteTaskService`,把 `/api/v1` 交给普通 API、`/mcp` 交给 MCP,并记录近期活动。它不认证连接,由调用者先完成对应入口的认证。
 - `RemoteTaskLog`(`core/remote/RemoteTaskLog.kt`):电脑交来的任务的记录(连接电脑页状态卡底部进入)。
   `RemoteEndpoints` 把每次请求的任务入口包一层 `LoggedRemoteTasks`,开任务成功时记一条:时间、经哪条路(USB / 局域网与私有组网 / 远程网关)、来源地址、过 `Redactor` 后截短的目标和任务编号(同一任务重发只记一次),存在 `files/remote_task_log.json`,只留最近 100 条。
@@ -462,14 +461,14 @@ The MCP client passes each connected server's `instructions` to the model as bou
   - 删对话:清掉这个对话的远程内容,留下已用过的编号做占位(保留收件时间),迟到的重试回 410,不会重新执行。
   - 保留:收件时和打开库时各清一次,只清已收尾的和占位——收件超过 30 天的,以及按收件先后排在最近 1000 条之外的;没收尾的不清。清掉后同一编号再来按新请求处理,所以去重只在这个窗口里成立。升级前只在内存里的编号无法恢复。
   - 回答直接交给 `TaskRun.answer`，停止经 `TaskService` 的 `ACTION_CANCEL_MCP` 处理，排队中的任务直接移出。只有在这里登记过的远程任务可以从电脑查询和控制。新对话照常请模型起标题。
-- 安全上的几道保证:付款和确认永远不能从电脑放行——`mika_answer` 只把回答交给等着追问的任务;`request_confirmation` 在非手机发起的运行里直接拒绝(`declined_remote`),`ApprovalPolicy` 对非手机发起的付款一律 Deny;CLI 或 MCP 发起的运行不管自主开关都按询问开工(`ApprovalControl.start(remote = true)`),所以自主模式也放不行付款。
+- 安全上的几道保证:付款和确认永远不能从电脑放行——`mika_answer` 只把回答交给等着追问的任务;`request_confirmation` 在非手机发起的运行里直接拒绝(`declined_remote`),`ApprovalPolicy` 对非手机发起的付款一律 Deny。
   手机上照常弹出提问、接管的通知。
   运行记录的开始事件写明来源(`RunEvent.TaskStarted.origin` = `mcp`,手机上发起的不写),概要里也有。
 - 设置页(`mcp/ui/McpScreen.kt`):顶部区分访问未开启、等待电脑请求、最近收到请求和启动失败;监听或开关打开不表示电脑已经连接。
   先选 CLI / Skill 或 MCP,再选两者共用的 USB、Wi-Fi / 私有网络或远程网关方式。
   CLI 只有安装和连接两步,connect 自带验连;网络方式提供 HTTP 根地址、令牌文件命令及令牌复制,MCP 则提供 /mcp 配置。
   切换引导不改变权限。
-  顶部状态卡带「复制给电脑上的 AI」(复制给电脑上 AI 的安装连接指引,它自己选 Skill、CLI 或 MCP);连接步骤在「自己动手连」子页;访问开关、查看历史和远程唤醒平铺在「允许电脑」,令牌、端口、通知、远程网关在「更多」;网络 MCP 配置预览也默认收起且隐藏令牌,复制时才生成完整配置。
+  顶部状态卡带「复制给电脑上的 AI」(复制给电脑上 AI 的安装连接指引,它自己选 Skill、CLI 或 MCP);「自己动手连」一行打开「从电脑使用 Mika」文档(`docs/computer.md`,非中文打开英文版);访问开关、查看历史和远程唤醒平铺在「允许电脑」,开了 Wi-Fi 时开关下面列本机地址(点一下复制);令牌、远程网关在「更多」,远程网关进自己一页(先选终端命令还是 MCP 客户端);端口被占时状态卡上「换个端口」;常驻通知由系统通知设置管。
   地址和请求时间沿用页面内两秒刷新。
   `ComputerAccessScreenTest` 验证引导切换、显式权限操作、状态和配置复制。
 

@@ -212,26 +212,6 @@ class ChatViewModelTest {
         assertEquals(listOf("我从通知里挑出 1 条", "已回复", "我从通知里挑出 2 条"), vm.ui.value.exchanges.map { (it.status as ExchangeStatus.Done).answer })
     }
 
-    @Test fun workflowConversationCanOpenWhileRunningAndPreservesDraft() = runTest {
-        val active = MutableStateFlow<List<String>>(emptyList())
-        val vm = ChatViewModel(backgroundScope, state, stage, actions, ConversationStore(tmp.newFolder()),
-            activeConversations = active, runGoal = { "workflow step" }, shownTask = shown)
-        runCurrent()
-        vm.openConversation("original")
-        vm.input("draft to keep")
-        vm.quote(QuoteMessage.From.Mika, "quoted result")
-        active.value = listOf("step")
-        emit(TaskState.Running(1, "working"))
-        vm.openWorkflowConversation("step")
-        assertEquals("step", vm.ui.value.conversationId)
-        assertTrue(calls.contains("show:step"))
-        assertFalse(calls.any { it.startsWith("start:") })
-        active.value = emptyList()
-        emit(TaskState.Idle)
-        vm.openWorkflowConversation("original")
-        assertEquals("draft to keep", vm.ui.value.input)
-        assertEquals("quoted result", vm.ui.value.quote?.text)
-    }
 
     @Test fun draftsStayWithTheirConversation() = runTest {
         val vm = ChatViewModel(backgroundScope, MutableStateFlow(TaskState.Idle), stage, actions,
@@ -2415,7 +2395,7 @@ class ChatViewModelTest {
         store.setDeskParent("b", "p")
         val vm = parallelVm(store)
         val opens: List<(String) -> Unit> = listOf(
-            vm::switchTo, vm::openConversation, vm::openWorkflowConversation,
+            vm::switchTo, vm::openConversation,
             { id -> vm.openConversationAt(id, ChatTarget.Message(0, null)) },
         )
         opens.forEach { open ->
@@ -2509,8 +2489,6 @@ class ChatViewModelTest {
     private val savedNotes = mutableListOf<com.wangzan101.mika.memory.RunNotes>()
     private val learning = object : LearningActions {
         override suspend fun undo(token: String): Boolean { learnCalls += "undo:$token"; return token != "expired" }
-        override suspend fun approve(pendingId: String): Boolean { learnCalls += "approve:$pendingId"; return true }
-        override suspend fun reject(memoryId: String, token: String?): Boolean { learnCalls += "reject:$memoryId:$token"; return true }
         override fun viewSkill(draftId: String) { learnCalls += "view:$draftId" }
         override suspend fun restoreSkill(name: String) { learnCalls += "restore:$name" }
         override suspend fun deleteSkill(name: String) { learnCalls += "delete:$name" }
@@ -2532,7 +2510,6 @@ class ChatViewModelTest {
     }
 
     private val remembered = com.wangzan101.mika.core.learn.memory.MemoryNote(com.wangzan101.mika.core.learn.memory.NoteKind.added, "a", "t1", null)
-    private val procedure = com.wangzan101.mika.core.learn.memory.MemoryNote(com.wangzan101.mika.core.learn.memory.NoteKind.pending, "p1", "t2", "p1")
 
     @Test fun memoryNotesShownUnderResult() = runTest {
         val vm = vmWithHistory()
@@ -2562,20 +2539,6 @@ class ChatViewModelTest {
         vm.undoNote("r1", expired); runCurrent()
         assertEquals(listOf(expired.copy(undoToken = null)), vm.ui.value.exchanges.single().memoryNotes)
         assertEquals(listOf(expired.copy(undoToken = null)), savedNotes.last().memoryNotes)
-    }
-
-    @Test fun pendingProcedureShowsYesNo() = runTest {
-        val vm = vmWithHistory()
-        val second = procedure.copy(undoToken = "expired", pendingId = "p2", memoryId = "p2")
-        notesFlow.value = mapOf("r1" to com.wangzan101.mika.memory.RunNotes("c1", "r1", listOf(procedure, second)))
-        runCurrent()
-        assertEquals("要我以后都这样做吗?点外卖先比价", vm.noteText(procedure))
-        vm.approveNote("r1", procedure); runCurrent()
-        assertEquals(listOf("approve:p1"), learnCalls)
-        // 「不要」带着当时的撤销令牌:令牌还有效就撤销,失效了(重启过)再按有没有旧内容恢复或删除
-        vm.rejectNote("r1", vm.ui.value.exchanges.single().memoryNotes.single()); runCurrent()
-        assertEquals(listOf("approve:p1", "reject:p2:expired"), learnCalls)
-        assertTrue(vm.ui.value.exchanges.single().memoryNotes.isEmpty())
     }
 
     @Test fun usedMemoryCountShown() = runTest {
@@ -3975,17 +3938,6 @@ class ChatViewModelTest {
         assertEquals("已有对话的草稿", vm.ui.value.input)
     }
 
-    @Test fun workflowConversationCanBeOpenedWhileOrdinaryConversationIsBusyWithoutStartingWork() = runTest {
-        val store = ConversationStore(tmp.newFolder())
-        store.append("personal-work", Turn("整理资料", "整理完成", "succeeded"))
-        val vm = vm(store)
-        vm.send("正在做原来的事", ok)
-        emit(TaskState.Running(1, "处理中"))
-        vm.openWorkflowConversation("personal-work")
-        assertEquals("personal-work", vm.ui.value.conversationId)
-        assertEquals("整理资料", vm.ui.value.exchanges.first().goal)
-        assertEquals(1, calls.count { it.startsWith("start:") })
-    }
 
     @Test fun projectDraftPersistsOnSendAndDeletesWithProject() = runTest {
         val conversations = ConversationStore(tmp.newFolder("chats"))

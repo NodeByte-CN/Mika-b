@@ -18,9 +18,9 @@ curl -s https://api.github.com/repos/wangzan101/Mika/releases/latest   # 取 tag
 
 ## 2. 选 Skill、CLI 还是 MCP
 
-- Agent 支持 Skill：**默认装 Skill**，它自带 CLI 脚本。
-- 不支持 Skill、但能执行命令：装 CLI：`pipx install 'git+https://github.com/wangzan101/Mika.git@<tag>#subdirectory=companions/mika'`。
-- 两样都不行、但你是 MCP 客户端：跳过第 1、3、4 步，按下面「5. 用 MCP 连接」。
+- 你是 MCP 客户端（能加 MCP 服务器）：**默认用 MCP**，跳过第 1、3、4 步，按下面「5. 用 MCP 连接」。经 MCP 你像用户一样跟 Mika 说话，和用户在手机上用 Mika 是同一段对话、同样的能力。
+- 加不了 MCP、但支持 Skill：装 Skill，它自带 CLI 脚本。
+- 两样都不行、但能执行命令：装 CLI：`pipx install 'git+https://github.com/wangzan101/Mika.git@<tag>#subdirectory=companions/mika'`。
 
 ## 3. 安装 Skill
 
@@ -66,7 +66,7 @@ py -3 "<技能目录>\mika\scripts\mika_cli.py" --version
 
 ## 5. 用 MCP 连接
 
-不装 Skill 和 CLI 时，把 Mika 加成你的 MCP 服务器（Streamable HTTP，也叫「HTTP」类型）。完整说明见[电脑连接（MCP）](mcp.md)。
+把 Mika 加成你的 MCP 服务器（Streamable HTTP，也叫「HTTP」类型）。完整说明见[电脑连接（MCP）](mcp.md)。
 
 1. USB（能执行命令时）：
    ```sh
@@ -74,12 +74,13 @@ py -3 "<技能目录>\mika\scripts\mika_cli.py" --version
    adb forward tcp:8765 tcp:8765
    ```
    第一条打印的 JSON 里有 `url`（`http://127.0.0.1:8765/mcp`）和令牌；以手机上显示的端口为准。
-2. Wi-Fi / 私有 VPN：请用户在手机 设置 › 连接电脑 打开「经 Wi-Fi 连接」，复制下面列出的地址和「更多 › 访问令牌」，自己按 [MCP 说明](mcp.md) 填进 MCP 设置（地址加 `/mcp`，请求头 `Authorization: Bearer <令牌>`）；不要让用户把令牌发给你。
+2. Wi-Fi / 私有 VPN：请用户在手机 设置 › 连接 AI › 其他连接方式 打开「经 Wi-Fi 连接」，复制下面列出的地址，再在 连接 AI 页「已接入的 AI」里复制「访问令牌」，自己按 [MCP 说明](mcp.md) 填进 MCP 设置（地址加 `/mcp`，请求头 `Authorization: Bearer <令牌>`）；不要让用户把令牌发给你。
 3. 配置写法：
    ```json
    { "mcpServers": { "mika": { "type": "http", "url": "<url>", "headers": { "Authorization": "Bearer <令牌>" } } } }
    ```
-   令牌写进配置文件即可，不要在对话里显示。加好后列出工具，能看到 Mika 的工具就算连上。
+   令牌写进配置文件即可，不要在对话里显示。加好后列出工具，看到 `mika_send`、`mika_read`、`mika_file` 就算连上。
+4. 用法：用户要 Mika 做事时，用 `mika_send` 把用户的原话交给 Mika，把 Mika 的回话原样给用户看；在办的事用 `mika_read` 带上返回的 `cursor` 跟着，直到做完。连上这一步本身不用发消息。
 
 ## 导出运行记录
 

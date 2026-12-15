@@ -45,11 +45,6 @@
     <string name="chat_waiting_for_you">Waiting for you</string>
     <string name="chat_paused">Paused</string>
     <string name="chat_queued">Queued</string>
-    <plurals name="chat_earlier_steps">
-        <item quantity="one">%1$d earlier step</item>
-        <item quantity="other">%1$d earlier steps</item>
-    </plurals>
-    <string name="chat_background_note">Running in the background — keep using your phone. Tap the small view to enlarge it.</string>
     <string name="chat_placeholder_busy">Add or change details…</string>
     <string name="chat_placeholder_answer">Answer Mika’s question</string>
     <string name="chat_placeholder_more">Say something more…</string>
@@ -59,19 +54,11 @@
     <string name="chat_menu">Menu</string>
     <string name="personal_history_title">Personal Assistant</string>
     <string name="chat_new">New chat</string>
-    <string name="chat_expand_steps">Show steps</string>
     <string name="chat_view_process">See how it went</string>
     <string name="chat_unlock_body">Your phone is locked. Mika will continue once you unlock it.</string>
-    <string name="chat_input_body">%1$s\nTap an option or type below. %2$s</string>
     <string name="chat_refuse">Refuse</string>
     <string name="chat_allow_once">Allow this once</string>
     <string name="chat_continue">Continue</string>
-    <string name="chat_not_done">Not finished</string>
-    <string name="chat_stopped">Stopped.</string>
-    <string name="chat_resume_checkpoint">Resume from checkpoint</string>
-    <string name="chat_restart_task">Start over</string>
-    <string name="chat_resume_request">Continue from the checkpoint: %1$s</string>
-    <string name="chat_restart_request">Restart from the beginning: %1$s</string>
     <string name="chat_open">Open</string>
     <string name="chat_stop">Stop</string>
     <string name="chat_send">Send</string>
@@ -184,10 +171,6 @@
     <string name="step_declined_not_requested">Not written: this message did not ask Mika to remember</string>
     <string name="step_number">Step %1$d</string>
     <string name="source_label">Source</string>
-    <plurals name="screenshots">
-        <item quantity="one">%1$d screenshot</item>
-        <item quantity="other">%1$d screenshots</item>
-    </plurals>
     <string name="attach_add">Add attachment</string>
     <string name="attach_blocked_running">Can’t add attachments while a task is running — switch to queue mode to attach first</string>
     <string name="attach_camera">Camera</string>
@@ -348,4 +331,8 @@
     <string name="drawer_nav_drag_hint">Long-press to reorder</string>
     <string name="drawer_update">Update</string>
     <string name="plus_no_attach">This phone can\'t send photos or files: the runtime Mika uses for files only supports 64-bit ARM phones.</string>
+    <string name="chat_source_mcp">From a computer</string>
+    <string name="chat_source_via">via %1$s</string>
+    <string name="chat_source_channel">From a channel</string>
+    <string name="chat_source_trigger">Scheduled task</string>
 </resources>

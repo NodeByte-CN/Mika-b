@@ -25,9 +25,11 @@ class RemoteHost(
     device: DeviceAccess? = null,
     history: RemoteHistory? = null,
     records: RunExportSource? = null,
-    private val endpoints: RemoteEndpoints = RemoteEndpoints(tasks, serverVersion, clock, device, history, records),
+    /** 并列的 MCP 入口(core/mcp 的 McpEndpoint);为 null 时只有任务 API。传了 [endpoints] 时它也要带上同一个。 */
+    protocol: ProtocolEndpoint? = null,
+    private val endpoints: RemoteEndpoints = RemoteEndpoints(tasks, serverVersion, clock, device, history, records, protocol = protocol),
 ) {
-    private val access = RemoteAccess(token, clock, loopbackToken = loopbackToken)
+    private val access = RemoteAccess(token, clock, loopbackToken = loopbackToken, protocol = protocol)
     val activity get() = endpoints.activity
     private var server: MiniHttpServer? = null
 

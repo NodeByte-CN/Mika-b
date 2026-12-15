@@ -1,5 +1,6 @@
 package com.wangzan101.mika.ui
 
+import com.wangzan101.mika.diag.MikaLog
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import android.Manifest
@@ -11,7 +12,6 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
-import android.util.Log
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -70,7 +70,6 @@ import com.wangzan101.mika.core.learn.replay.restored
 import com.wangzan101.mika.core.device.shell.BuiltinShellStatus
 import com.wangzan101.mika.i18n.AppLanguage
 import com.wangzan101.mika.memory.MemoryRuntime
-import com.wangzan101.mika.record.RunStore
 import com.wangzan101.mika.settings.FeatureFlags
 import com.wangzan101.mika.settings.Prerequisites
 import com.wangzan101.mika.settings.ProviderStore
@@ -421,7 +420,7 @@ class MainActivity : ComponentActivity() {
         try {
             startActivity(intent)
         } catch (e: ActivityNotFoundException) {
-            Log.w(TAG, "no activity for ${intent.action}", e)
+            MikaLog.w(TAG, "no activity for ${intent.action}", e)
         }
     }
 
@@ -602,9 +601,9 @@ private fun MikaRoot(
                 app.chat.openConversationAt(id, com.wangzan101.mika.chat.ui.ChatTarget.Call(callId))
                 nav.reset()
             },
-            liveRun = { id -> app.taskState.runs.value.firstOrNull { it.conversationId == id }?.runId?.value },
+            liveRun = { id -> app.taskState.run(id)?.runId?.value },
             screens = app.taskState.screenConversations(app.appScope),
-            frames = { id -> app.taskState.runs.value.firstOrNull { it.conversationId == id }?.frames },
+            frames = { id -> app.taskState.run(id)?.frames },
             meter = { ConversationStore.shared(context).meter(it) },
         )
     }
@@ -786,7 +785,6 @@ private fun MikaRoot(
                             pipInput = app.taskState.pipInput,
                             screens = remember(app) { app.taskState.screenConversations(app.appScope) },
                             pipSoundOn = app.taskState.pipSoundOn,
-                            pipOperateEnabled = FeatureFlags.get(context).pipOperate(),
                             reduceMotion = MikaTheme.reduceMotion,
                             onOpenDrawer = openDrawer,
                             openSettings = { nav.push(Route.Settings) },
@@ -806,7 +804,7 @@ private fun MikaRoot(
                             onVoiceCall = { localVoiceCall++ },
                             openDeskRun = { id, phase ->
                                 voiceCallScope.launch {
-                                    val live = app.taskState.runs.value.firstOrNull { it.conversationId == id }?.runId?.value
+                                    val live = app.taskState.run(id)?.runId?.value
                                     val run = withContext(Dispatchers.IO) {
                                         com.wangzan101.mika.voicecall.VoiceCallTaskLink.runFor(phase, live) { ConversationStore.shared(context).turns(id) }
                                     }
@@ -840,7 +838,7 @@ private fun MikaRoot(
             // 设置用简约列表:浅灰页面、纯白分组、图标不垫底块
             SettingsScreen(store, status, release, onFix, onBack = back, onOpenMemory = { nav.push(Route.Memory) }, onOpenSkills = { nav.push(Route.Skills) },
                 onUseSavedTask = { prompt -> if (app.chat.openSharedDraft(SharedDraft("", prompt), inCurrentConversation = false)) nav.reset() },
-                onOpenRun = { runId = it; nav.push(Route.Run) },
+                onOpenConversation = { app.chat.openConversation(it); nav.reset() },
                 onOpenModels = { nav.push(Route.Models) },
                 onOpenFiles = { filesFromDrawer = false; filesConversation = app.chat.ui.value.conversationId; nav.push(Route.Files) },
                 onOpenPlans = { nav.push(Route.Plans) },
@@ -865,7 +863,10 @@ private fun MikaRoot(
         Route.Models -> ModelsScreen(store, onBack = back, onOpenSpeech = { nav.push(Route.SpeechModel) }, onOpenVoice = { nav.push(Route.VoiceModel) }, onOpenImage = { nav.push(Route.ImageModel) }, onOpenVideo = { nav.push(Route.VideoModel) }, onOpenUsage = { nav.push(Route.Usage) }, onOpenVoiceCatalog = { nav.push(Route.VoiceServices) }, onOpenCallMode = { nav.push(Route.CallMode) },
             // 网页搜索页在设置里:直接打开那一页,返回回到模型页
             onOpenWebSearch = { settingsOpen = SettingsPage.WebSearch; nav.push(Route.Settings) })
-        Route.VoiceModel -> VoiceModelScreen(store, onBack = back, onOpenServices = { nav.push(Route.VoiceServices) })
+        Route.VoiceModel -> VoiceModelScreen(store, onBack = back, onAsk = { ask ->
+            com.wangzan101.mika.settings.ui.models.VendorDirectoryRequest.pending.value = ask
+            nav.push(Route.Models)
+        })
         Route.VoiceCall -> VoiceCallScreen(voiceCall, onGone = { nav.leave(Route.VoiceCall) })
         Route.CallMode -> CallModeScreen(onBack = back, onOpenStt = { nav.push(Route.SpeechModel) }, onOpenThink = { nav.push(Route.CallThink) }, onOpenTts = { nav.push(Route.VoiceModel) }, onOpenRealtime = { nav.push(Route.RealtimeVoice) })
         Route.CallThink -> com.wangzan101.mika.calls.ui.CallThinkScreen(store, onBack = back, onOpenModels = { nav.push(Route.Models) })
@@ -882,7 +883,10 @@ private fun MikaRoot(
         })
         Route.Persona -> if (personasOn) PersonaScreen(app.personas, onBack = back) else LaunchedEffect(Unit) { nav.back() }
         Route.Usage -> UsageScreen(app.usage, store, onBack = back)
-        Route.SpeechModel -> SpeechModelScreen(store, onBack = back, onOpenServices = { nav.push(Route.VoiceServices) }, onOpenVoicePacks = { nav.push(Route.VoicePacks) })
+        Route.SpeechModel -> SpeechModelScreen(store, onBack = back, onOpenVoicePacks = { nav.push(Route.VoicePacks) }, onAsk = { ask ->
+            com.wangzan101.mika.settings.ui.models.VendorDirectoryRequest.pending.value = ask
+            nav.push(Route.Models)
+        })
         Route.VoicePacks -> com.wangzan101.mika.voice.ui.VoicePacksScreen(onBack = back)
         Route.MiniApps -> {
             val draft = androidx.compose.ui.res.stringResource(R.string.miniapp_new_draft)
@@ -896,11 +900,9 @@ private fun MikaRoot(
             versionName = BuildConfig.VERSION_NAME, build = BuildConfig.GIT_HASH, beta = BuildConfig.BETA,
             update = updateState,
             issueUrl = remember {
+                val d = com.wangzan101.mika.device.DeviceProfiles.identity
                 MikaLinks.issueUrl(
-                    MikaLinks.Device(
-                        Build.MANUFACTURER, Build.MODEL, Build.VERSION.RELEASE, Build.VERSION.SDK_INT,
-                        BuildConfig.VERSION_NAME, BuildConfig.GIT_HASH,
-                    ),
+                    MikaLinks.Device(d.manufacturer, d.model, d.androidRelease, d.sdk, BuildConfig.VERSION_NAME, BuildConfig.GIT_HASH),
                 )
             },
             onCheck = app.updates::checkInBackground,
@@ -956,14 +958,14 @@ private fun MikaRoot(
         Route.Run -> {
             val id = runId
             val vm = remember(id) { id?.let { RunTimelineViewModel(
-                    RunStore(context), it, resolveMemory = app.chat::usedMemoryTexts,
+                    app.runRecords, it, resolveMemory = app.chat::usedMemoryTexts,
                     alive = { run -> app.taskState.runs.value.any { r -> r.runId.value == run } },
                 ) } }
             if (vm != null) RunTimelineScreen(vm, back) else LaunchedEffect(Unit) { nav.back() }
         }
         Route.Report, Route.Playback -> {
             val id = reportRunId
-            val vm = remember(id) { id?.let { TaskReportViewModel(RunStore(context), it) } }
+            val vm = remember(id) { id?.let { TaskReportViewModel(app.runRecords, it) } }
             if (vm == null) LaunchedEffect(Unit) { nav.back() }
             else if (route == Route.Report) TaskReportScreen(vm, back,
                 onReplay = { playbackScreenshotId = it; nav.push(Route.Playback) },
@@ -972,7 +974,7 @@ private fun MikaRoot(
         }
         Route.Source -> {
             val vm = remember(sourceRunId, sourceLegacyText) {
-                SourceViewModel(RunStore(context), sourceRunId, sourceLegacyText) { ConfirmationNotifier.appLabel(context, it) }
+                SourceViewModel(app.runRecords, sourceRunId, sourceLegacyText) { ConfirmationNotifier.appLabel(context, it) }
             }
             SourceScreen(vm, back)
         }

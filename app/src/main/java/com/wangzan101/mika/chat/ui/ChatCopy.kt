@@ -118,15 +118,6 @@ object ChatCopy {
         else -> null
     }
 
-    /** 进度那一行:在跑时是此刻的进展,停下来等你时是「已暂停」。 */
-    fun progressLine(ex: Exchange): String =
-        if (paused(ex.status)) tr(R.string.chat_paused) else liveLine(ex) ?: tr(R.string.chat_working)
-
-    /** 任务停下来等你(要你处理、回答、同意、解锁、点继续)。 */
-    fun paused(status: ExchangeStatus): Boolean =
-        status is ExchangeStatus.NeedsTakeover || status is ExchangeStatus.NeedsInput ||
-            status is ExchangeStatus.NeedsConfirmation || status is ExchangeStatus.Paused || status == ExchangeStatus.WaitingUnlock
-
     /** 进度行右边的用时:「0:24」「12:05」「1:02:03」。 */
     fun clock(ms: Long): String {
         val s = (ms / 1000).coerceAtLeast(0)
@@ -135,14 +126,6 @@ object ChatCopy {
         val sec = s % 60
         return if (h > 0) "%d:%02d:%02d".format(h, m, sec) else "%d:%02d".format(m, sec)
     }
-
-    /** 在跑时步骤只列最近这几步,前面的收成一行「前面还有 n 步」,点开看全部。 */
-    const val VISIBLE_STEPS = 5
-
-    fun earlierSteps(n: Int) = trPlural(R.plurals.chat_earlier_steps, n)
-
-    /** 在后台操作手机时步骤下面那行小字。 */
-    val BACKGROUND_NOTE get() = tr(R.string.chat_background_note)
 
     /**
      * 一个动作的结果(记录里的 effect 代号 → 给人看的一句话)。错误码只对开发有意义,
@@ -168,10 +151,6 @@ object ChatCopy {
         "edit_not_requested" -> tr(R.string.step_declined_not_asked)
         else -> null
     }
-
-    /** 点开一步后每件事一行:做了什么 · 对什么 · 结果(结果为空时不写)。 */
-    fun actionLine(a: StepAction): String =
-        listOfNotNull(a.label, a.target?.takeIf(String::isNotBlank), effectLabel(a.effect).takeIf(String::isNotBlank)).joinToString(" · ")
 
     fun placeholder(mode: ComposerMode, hasHistory: Boolean): String = when (mode) {
         ComposerMode.Busy -> tr(R.string.chat_placeholder_busy)

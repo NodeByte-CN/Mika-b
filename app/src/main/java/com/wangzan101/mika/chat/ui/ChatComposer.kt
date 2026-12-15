@@ -209,11 +209,8 @@ internal fun Composer(
                 Column(Modifier.fillMaxWidth().padding(start = 4.dp, bottom = 6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     if (importing) Text(AttachCopy.IMPORTING, style = MikaType.Caption, color = c.ink3)
                     if (rejected.isNotEmpty() || overLimit > 0) {
-                        // 超限提示写当前档位,不再硬编码 200 MiB
-                        val ctx = LocalContext.current
-                        val attachmentLimitLabel = remember(ctx) {
-                            trPlural(R.plurals.settings_attachment_file_limit_mb_n, com.wangzan101.mika.settings.FeatureFlags.get(ctx).attachmentMaxMb())
-                        }
+                        val attachmentLimitLabel = trPlural(R.plurals.settings_attachment_file_limit_mb_n,
+                            (com.wangzan101.mika.cap.sandbox.Attachments.MAX_BYTES shr 20).toInt())
                         val why = listOfNotNull(
                             rejected.takeIf { it.isNotEmpty() }?.map { failure ->
                                 when (failure.reason) {

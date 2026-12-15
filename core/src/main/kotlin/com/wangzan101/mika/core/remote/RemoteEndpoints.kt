@@ -1,10 +1,22 @@
 package com.wangzan101.mika.core.remote
 
 import com.wangzan101.mika.core.device.DeviceAccess
-import com.wangzan101.mika.core.mcp.McpRpc
-import com.wangzan101.mika.core.mcp.McpTaskTools
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+
+/**
+ * 和任务 API 挂在同一道门后的另一种协议入口(电脑用的 MCP,实现在 core/mcp)。remote 只按 [path] 转交,不认识协议本身;
+ * 交给它的任务服务和手机工具与任务 API 用的是同一份。
+ */
+interface ProtocolEndpoint {
+    val path: String
+    /** 门口([RemoteAccess])拒绝这条路径上的请求时,按这种协议的格式回错误。 */
+    fun rejected(status: Int, message: String, headers: Map<String, String>): HttpResponse
+    /** [desk]:别的 AI 交来的话进对话前台的那条路(手机没接时为 null);[onClient]:对方报上的客户端名,记进近期连接。 */
+    fun handle(
+        req: HttpRequest, service: RemoteTaskService, phone: PhoneTools, desk: ExternalDesk?, serverVersion: String, onClient: (String?) -> Unit,
+    ): HttpResponse
+}
 
 /**
  * HTTP 与 MCP 每次请求都从同一个已认证归属构造任务服务,避免某条协议路径绕过任务、文件或导出权限。
@@ -25,28 +37,31 @@ class RemoteEndpoints(
     private val miniapps: () -> com.wangzan101.mika.core.miniapp.MiniAppPort? = { null },
     /** 装一个 .mikaapp（和导入页同一条路）；为 null 时没有 mika_miniapp_import。 */
     private val miniappInstall: (suspend (com.wangzan101.mika.core.miniapp.PackageContent) -> com.wangzan101.mika.core.miniapp.InstallResult)? = null,
+    /** 并列的 MCP 入口;为 null 时只有任务 API。 */
+    private val protocol: ProtocolEndpoint? = null,
+    /** 别的 AI 经 MCP 交来的话进对话前台;为 null 时 MCP 是旧的任务工具。 */
+    private val desk: ExternalDesk? = null,
 ) {
     private val companionApi = companion?.let(::CompanionApi)
     private val clients = LinkedHashMap<String, Long>()
     private val mutable = MutableStateFlow(RemoteActivity())
     val activity = mutable.asStateFlow()
 
-    fun handle(req: HttpRequest, deviceAccess: Boolean = true, historyAccess: Boolean = true): HttpResponse {
+    fun handle(req: HttpRequest, deviceAccess: Boolean = true): HttpResponse {
         // Relay adapters do not carry the phone's bearer token. They still get one isolated task namespace,
-        // never the internal unscoped view and never local history.
+        // never the internal unscoped view.
         val owner = req.accessOwner ?: "relay"
         val scopedTasks = tasks.scope(owner).let { scoped ->
             log?.let { RemoteTaskLog.origin(req).let { (via, from) -> LoggedRemoteTasks(scoped, it, via, from) } } ?: scoped
         }
         val service = RemoteTaskService(scopedTasks, records = records?.scope(owner))
         // 亮屏/通话/小应用:MCP 工具和 HTTP 接口用同一份
-        val phone = com.wangzan101.mika.core.mcp.PhoneTools(device.takeIf { deviceAccess }, calls.takeIf { deviceAccess }, miniapps(), miniappInstall)
-        val rpc = McpRpc(McpTaskTools(service, phone), serverVersion) { _, name -> seen(req, name) }
-        if (req.path == McpRpc.PATH) return rpc.handle(req)
+        val phone = PhoneTools(device.takeIf { deviceAccess }, calls.takeIf { deviceAccess }, miniapps(), miniappInstall)
+        if (protocol != null && req.path == protocol.path) return protocol.handle(req, service, phone, desk, serverVersion) { seen(req, it) }
         if (req.path == RemoteTaskApi.ROOT || req.path.startsWith("${RemoteTaskApi.ROOT}/")) {
             seen(req, req.header("x-mika-client")?.take(64))
             if (companionApi != null && CompanionApi.owns(req.path)) return companionApi.handle(req)
-            val api = RemoteTaskApi(service, serverVersion, device.takeIf { deviceAccess }, history.takeIf { historyAccess }, companion = companion != null, phone = phone)
+            val api = RemoteTaskApi(service, serverVersion, device.takeIf { deviceAccess }, history, companion = companion != null, phone = phone)
             return api.handle(req)
         }
         return RemoteTaskApi.error(404, "not_found", "No such endpoint")

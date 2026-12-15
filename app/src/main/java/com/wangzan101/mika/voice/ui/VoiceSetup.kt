@@ -53,9 +53,7 @@ import com.wangzan101.mika.voice.VoicePlayer
 import com.wangzan101.mika.voice.model.ProviderVoiceOffers
 import com.wangzan101.mika.voice.model.adapters.SttHooks
 import com.wangzan101.mika.voice.model.SttSelection
-import com.wangzan101.mika.voice.model.SttSelectionController
 import com.wangzan101.mika.core.model.TtsCapabilities
-import com.wangzan101.mika.voice.model.VoiceAccount
 import com.wangzan101.mika.voice.model.VoiceAccountManager
 import com.wangzan101.mika.voice.model.CallEngine
 import com.wangzan101.mika.voice.model.VoiceCapability
@@ -210,31 +208,7 @@ internal fun VoiceOptionList(
                         when (probe) {
                             VoiceProbeUi.Idle -> if (choice.verified) Text(stringResource(R.string.voice_catalog_verified), Modifier.padding(top = 4.dp), style = MikaType.Hint, color = c.ok)
                             VoiceProbeUi.Running -> Text(stringResource(R.string.voice_catalog_testing), Modifier.padding(top = 4.dp), style = MikaType.Hint, color = c.ink3)
-                            is VoiceProbeUi.Listening -> if (probe.converting) {
-                                Text(stringResource(R.string.voice_catalog_testing), Modifier.padding(top = 4.dp), style = MikaType.Hint, color = c.ink3)
-                            } else {
-                                Row(
-                                    Modifier
-                                        .padding(top = 6.dp)
-                                        .background(c.fill, MikaShapes.Button)
-                                        .padding(horizontal = 10.dp, vertical = 8.dp),
-                                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                ) {
-                                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                        VoiceWave(probe.level, flat = false, reduceMotion = MikaTheme.reduceMotion, color = c.accent)
-                                        Text(probe.transcript.ifBlank { stringResource(R.string.voice_catalog_listening) }, style = MikaType.Hint, color = c.ink2)
-                                    }
-                                    if (probe.canFinish) {
-                                        MikaButton(
-                                            stringResource(R.string.voice_result_done),
-                                            onClick = { viewModel.finishStt(choice.ref) },
-                                            kind = ButtonKind.Primary,
-                                            size = ButtonSize.Small,
-                                        )
-                                    }
-                                }
-                            }
+                            is VoiceProbeUi.Listening -> SttListeningPanel(probe) { viewModel.finishStt(choice.ref) }
                             VoiceProbeUi.Playing -> Text(stringResource(R.string.voice_playing), Modifier.padding(top = 4.dp), style = MikaType.Hint, color = c.ink2)
                             is VoiceProbeUi.Failed -> Text(voiceErrorText(probe.error), Modifier.padding(top = 4.dp), style = MikaType.Hint, color = c.bad)
                             VoiceProbeUi.Verified -> {
@@ -255,6 +229,32 @@ internal fun VoiceOptionList(
                     )
                 },
             )
+        }
+    }
+}
+
+/** 说一句试试时:正在听的波形和听到的字,说完再出字的模型带「完成」;转写中只写一句「正在试…」。 */
+@Composable
+internal fun SttListeningPanel(probe: VoiceProbeUi.Listening, onFinish: () -> Unit) {
+    val c = MikaTheme.colors
+    if (probe.converting) {
+        Text(stringResource(R.string.voice_catalog_testing), Modifier.padding(top = 4.dp), style = MikaType.Hint, color = c.ink3)
+        return
+    }
+    Row(
+        Modifier
+            .padding(top = 6.dp)
+            .background(c.fill, MikaShapes.Button)
+            .padding(horizontal = 10.dp, vertical = 8.dp),
+        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            VoiceWave(probe.level, flat = false, reduceMotion = MikaTheme.reduceMotion, color = c.accent)
+            Text(probe.transcript.ifBlank { stringResource(R.string.voice_catalog_listening) }, style = MikaType.Hint, color = c.ink2)
+        }
+        if (probe.canFinish) {
+            MikaButton(stringResource(R.string.voice_result_done), onClick = onFinish, kind = ButtonKind.Primary, size = ButtonSize.Small)
         }
     }
 }
@@ -331,16 +331,6 @@ internal fun VoiceCatalogSnapshot.modelOf(ref: VoiceModelRef?): VoiceModel? =
 /** The display name of a selected model, or null when the reference no longer resolves. */
 @Composable
 internal fun VoiceCatalogSnapshot.nameOf(ref: VoiceModelRef?): String? = modelOf(ref)?.let { voiceModelDisplayName(it) }
-
-/** Number of accounts voice can use: the phone itself, connected chat accounts that offer voice, and voice-only services. */
-internal fun voiceServiceCount(snapshot: VoiceCatalogSnapshot, providers: List<Provider>): Int {
-    val accounts = providers.count { p ->
-        ProviderVoiceOffers.offers(p).isNotEmpty() ||
-            snapshot.services.any { (it.account as? VoiceAccount.ExistingProvider)?.providerId == p.id }
-    }
-    val owned = snapshot.services.count { it.account !is VoiceAccount.ExistingProvider && it.id != SttSelectionController.SYSTEM_STT_SERVICE.id }
-    return 1 + accounts + owned
-}
 
 /**
  * The single 「语音」 group on the models page: three uses, each saying who does it now, plus the accounts row.

@@ -45,10 +45,6 @@
     <string name="chat_waiting_for_you">等你处理</string>
     <string name="chat_paused">已暂停</string>
     <string name="chat_queued">排队中</string>
-    <plurals name="chat_earlier_steps">
-        <item quantity="other">前面还有 %1$d 步</item>
-    </plurals>
-    <string name="chat_background_note">在后台进行，可以继续用手机。点小画面可以放大看。</string>
     <string name="chat_placeholder_busy">补充或改要求…</string>
     <string name="chat_placeholder_answer">回答 Mika 的问题</string>
     <string name="chat_placeholder_more">继续说点什么…</string>
@@ -58,19 +54,11 @@
     <string name="chat_menu">菜单</string>
     <string name="personal_history_title">个人助手</string>
     <string name="chat_new">新对话</string>
-    <string name="chat_expand_steps">展开步骤</string>
     <string name="chat_view_process">查看过程</string>
     <string name="chat_unlock_body">手机锁屏了，解锁后会自动继续。</string>
-    <string name="chat_input_body">%1$s\n可以点选项，也可以在下面输入。%2$s</string>
     <string name="chat_refuse">拒绝</string>
     <string name="chat_allow_once">允许这一次</string>
     <string name="chat_continue">继续</string>
-    <string name="chat_not_done">没有完成</string>
-    <string name="chat_stopped">已停止。</string>
-    <string name="chat_resume_checkpoint">从断点继续</string>
-    <string name="chat_restart_task">重新开始</string>
-    <string name="chat_resume_request">从断点继续：%1$s</string>
-    <string name="chat_restart_request">重新开始：%1$s</string>
     <string name="chat_open">打开</string>
     <string name="chat_stop">停止</string>
     <string name="chat_send">发送</string>
@@ -173,9 +161,6 @@
     <string name="step_declined_not_requested">这句话没让它记，没有写入</string>
     <string name="step_number">第 %1$d 步</string>
     <string name="source_label">来源</string>
-    <plurals name="screenshots">
-        <item quantity="other">%1$d 张截图</item>
-    </plurals>
     <string name="attach_add">添加附件</string>
     <string name="attach_blocked_running">任务运行中暂不支持添加附件，可切换到排队模式</string>
     <string name="attach_camera">相机</string>
@@ -333,4 +318,8 @@
     <string name="drawer_nav_drag_hint">长按拖动排序</string>
     <string name="drawer_update">更新</string>
     <string name="plus_no_attach">这台手机不能发图片和文件（Mika 处理文件的运行环境只支持 64 位 ARM 手机）。</string>
+    <string name="chat_source_mcp">电脑交来</string>
+    <string name="chat_source_via">经 %1$s</string>
+    <string name="chat_source_channel">渠道发来</string>
+    <string name="chat_source_trigger">定时任务</string>
 </resources>

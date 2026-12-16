@@ -1,4 +1,4 @@
-<!DOCTYPE html><html lang="zh"><head><meta charset="utf-8"><title>连接 AI · 远程优先（可点击）</title><style>
+<!DOCTYPE html><html lang="zh"><head><meta charset="utf-8"><title>让 AI 用 Mika · 远程优先（可点击）</title><style>
 *{box-sizing:border-box;margin:0;padding:0}
 body{font-family:-apple-system,'PingFang SC','Helvetica Neue',sans-serif;background:#e4e4e8;color:#1C1C1E;min-height:100vh;display:flex;justify-content:center;gap:36px;padding:28px 24px}
 .side{width:260px;padding-top:10px}
@@ -55,6 +55,7 @@ body{font-family:-apple-system,'PingFang SC','Helvetica Neue',sans-serif;backgro
 .toast{position:absolute;left:50%;bottom:40px;transform:translateX(-50%);background:rgba(28,28,30,.92);color:#fff;font-size:13px;padding:9px 16px;border-radius:18px;opacity:0;transition:opacity .2s;pointer-events:none;white-space:nowrap}
 .toast.on{opacity:1}
 .danger{color:#D93A3A}
+.tag{display:inline-block;font-size:11px;color:#6E6F77;background:#EFEFF2;border-radius:6px;padding:1px 6px;margin-left:8px;vertical-align:2px;font-weight:500}
 .dis{opacity:.45;pointer-events:none}
 .pill{height:30px;padding:0 13px;border-radius:15px;background:#EDEDF0;color:#1C1C1E;font-size:13px;font-weight:500;display:inline-flex;align-items:center;cursor:pointer;white-space:nowrap;flex:none}
 .pill:hover{background:#E2E2E6}
@@ -98,7 +99,7 @@ body{font-family:-apple-system,'PingFang SC','Helvetica Neue',sans-serif;backgro
 </div>
 
 <div class="side">
-<h1>连接 AI · 远程优先</h1>
+<h1>让 AI 用 Mika · 远程优先</h1>
 <p>默认走远程连接（Tailscale）：第一次进来只有这一条路。USB、Wi-Fi、自建网关收进最底下一行「其他连接方式」；访问令牌在「已接入的 AI」里。点手机里的行往下走，左上角 ‹ 返回。</p>
 <div class="lv" id="lv"></div>
 <div class="now" id="now"></div>
@@ -114,7 +115,15 @@ body{font-family:-apple-system,'PingFang SC','Helvetica Neue',sans-serif;backgro
 </div>
 
 <script>
-const AIS=()=>[{n:'Today',d:'api.today.ai',t:'17 分钟前用过'},{n:'Manus',d:'manus.im',t:'3 小时前用过'},{n:'Claude',d:'claude.ai',t:'7 小时前用过'}];
+const AIS=()=>[
+ {n:'Claude Code',via:'远程',how:'连接说明',first:'12月10日',t:'5 分钟前用过'},
+ {n:'Today',via:'远程',how:'授权码',host:'api.today.ai',first:'12月15日',t:'17 分钟前用过'},
+ {n:'Manus',via:'远程',how:'授权码',host:'manus.im',first:'12月15日',t:'3 小时前用过'},
+ {n:'Claude',via:'远程',how:'授权码',host:'claude.ai',first:'12月15日',t:'7 小时前用过'},
+ {n:'Codex',via:'Wi-Fi',how:'MCP 配置',first:'12月8日',t:'昨天用过'},
+ {n:'命令行',via:'USB',how:'数据线',first:'12月1日',t:'3 天前用过'}];
+const CONVS=[['看懂车帝「我的」页面','Today','1:53'],['小红书首页查看','Claude Code','1:04'],['读取设备信息','Claude Code','0:36'],['汽水音乐看广告领 VIP','Manus','昨天'],['整理相册里的截图','Claude','周一'],['查快递','Codex','周日']];
+let cur=0;
 const S={state:'ready',usb:false,wifi:false,code:'058 948',ais:AIS()};
 let stack=['settings'];
 const REMOTE='https://mika.tail9bf8a8.ts.net/mcp', LOCAL='http://127.0.0.1:47321/mcp';
@@ -128,40 +137,45 @@ const other=`<div class="card" style="margin-top:22px">${row({t:'其他连接方
 
 const P={
 settings:{t:'设置',lv:'第 0 层 · 设置',now:'设置里单独一项',what:'行尾只写一件事：没开远程写「未开启」，开了写几个 AI 在用。',
- h:()=>`<div class="lab first">&nbsp;</div><div class="card">${row({t:'消息渠道',v:'未连接',go:'nop'})}${row({t:'连接 AI',v:{new:'未开启',funnel:'还差一步',down:'<span class="danger">要处理</span>',ready:S.ais.length+' 个在用',local:S.ais.length+' 个在用'}[S.state],go:'home'})}</div>
+ h:()=>`<div class="lab first">&nbsp;</div><div class="card">${row({t:'消息渠道',v:'未连接',go:'nop'})}${row({t:'让 AI 用 Mika',v:{new:'未开启',funnel:'还差一步',down:'<span class="danger">要处理</span>',ready:S.ais.length+' 个在用',local:S.ais.length+' 个在用'}[S.state],go:'home'})}</div>
  <div class="card" style="margin-top:12px">${row({t:'人格',v:'默认',go:'nop'})}${row({t:'记忆',v:'0 条',go:'nop'})}</div>`},
 
-home:{t:'连接 AI',lv:'第 1 层 · 连接 AI',now:'远程连接是默认的那条路',what:'没开时整页只有「登录 Tailscale」；开好之后是地址、已接入的 AI、接一个新的。其他连法只在最底下一行。',
+home:{t:'让 AI 用 Mika',lv:'第 1 层 · 让 AI 用 Mika',now:'远程连接是默认的那条路',what:'没开时整页只有「登录 Tailscale」。开好之后：远程连接一行，下面接一个新的 AI 单独一组，再下面和 Mika 的对话，然后已接入的 AI（标签是接入方式）；远程连接单独一行放在最顶上（就绪时一行，掉线时变成红点卡）；其他连法在最底下。地址不在这页，接新 AI 时在那页拿。',
  h:()=>{
   if(S.state==='new') return `<div class="lab first">&nbsp;</div><div class="card"><div class="hero">
-   <div class="h">让别的 AI 用 Mika</div>
+   <div class="h">接上你在用的 AI</div>
    <div class="s" style="margin-bottom:16px">Claude Code、claude.ai、Manus、Today 这些 AI 可以把事交给手机上的 Mika 去办，看进度、拿结果。先给 Mika 打开远程连接：用你自己的免费 Tailscale 账号，在哪都能连。</div>
    <div class="btn" onclick="setState('funnel');toast('（浏览器里登录 Tailscale）')">登录 Tailscale</div></div></div>${other}`;
   if(S.state==='funnel') return `<div class="lab first">&nbsp;</div><div class="card"><div class="hero">
    <div class="h"><span class="dot off"></span>还差一步</div>
    <div class="s" style="margin-bottom:16px">已登录 wangzan101@github。在打开的网页上点「Enable Funnel」，Mika 就有在网上的地址了。只要做一次。</div>
    <div class="btn" onclick="setState('ready');toast('已就绪（演示）')">去开启</div></div></div>${other}`;
-  const card={ready:`<div class="card"><div class="hero row tap" style="display:block" onclick="go('remote')"><div class="h"><span class="dot"></span>已就绪 · 在哪都能连<span class="chev" style="margin-left:auto">›</span></div><div class="s">经 Tailscale。所有 AI 都用这个地址。</div></div>${row({t:'<span class="mv" style="display:block">'+REMOTE+'</span>',r:'<span class="pill" onclick="toast(\'已复制地址\')">复制</span>'})}</div>`,
-   down:`<div class="card"><div class="hero"><div class="h"><span class="dot bad"></span>现在连不上</div><div class="s" style="margin-bottom:14px">Tailscale 掉线了，正在重连。已接入的 AI 不用重新授权，恢复后接着用。</div><div class="btn s" onclick="go('remote')">去看看</div></div></div>`,
-   local:`<div class="card"><div class="hero"><div class="h"><span class="dot"></span>只在身边能连</div><div class="s">经 USB，没开远程。数据线连着的电脑用这个地址。</div></div>${row({t:'<span class="mv" style="display:block">'+LOCAL+'</span>',r:'<span class="pill" onclick="toast(\'已复制地址\')">复制</span>'})}${row({t:'打开远程连接',s:'在哪都能连',go:'__remote'})}</div>`}[S.state];
-  return `<div class="lab first">&nbsp;</div>${card}
-  <div class="card" style="margin-top:12px">${row({t:'已接入的 AI',v:S.ais.length?S.ais.length+' 个':'没有',go:'ais'})}${row({t:'接一个新的 AI',s:'claude.ai、Manus、豆包工作…',go:'add'})}</div>${other}`}},
+  // 顶上一行是远程连接的状态：就绪时一行带 ›，掉线时换成要处理的红点卡，只开了 USB 时给「打开」
+  const alert={ready:`<div class="card" style="margin-bottom:14px">${row({t:'远程连接',v:'<span class="dot"></span>已就绪',go:'remote'})}</div>`,
+   down:`<div class="card" style="margin-bottom:14px"><div class="hero"><div class="h"><span class="dot bad"></span>现在连不上</div><div class="s" style="margin-bottom:14px">Tailscale 掉线了，正在重连。已接入的 AI 不用重新接，恢复后接着用。</div><div class="btn s" onclick="go('remote')">去看看</div></div></div>`,
+   local:`<div class="card" style="margin-bottom:14px">${row({t:'只在身边能连',s:'登录 Tailscale，在哪都能连',r:'<span class="pill" onclick="setState(\'funnel\')">打开</span>'})}</div>`}[S.state];
+  const list=S.ais.length?S.ais.map((a,i)=>`<div class="row tap" onclick="cur=${i};go('ai')"><div class="tx"><div class="tt">${a.n}<span class="tag">${a.via}</span></div><div class="sub">${a.t}</div></div><span class="chev">›</span></div>`).join(''):'<div class="empty">还没有 AI 接入。</div>';
+  return `<div class="lab first">&nbsp;</div>${alert}
+  <div class="card">${row({t:'接一个新的 AI',s:'claude.ai、Manus、豆包工作…',go:'add'})}</div>
+  ${S.ais.length?`<div class="card" style="margin-top:14px">${row({t:'和 Mika 的对话',v:CONVS.length+' 段',go:'convs'})}</div>`:''}
+  <div class="lab">已接入的 AI</div><div class="card">${list}</div>
+  ${other}`}},
 
 remote:{t:'远程连接',lv:'第 2 层 · 远程连接',now:'这条默认的路本身',what:'状态、地址、退出。三种样子：点了进下一页的整行带 ›；点了做事的是右边灰胶囊；会断开的用红字。',
  h:()=>`<div class="lab first">&nbsp;</div><div class="card">${row({t:S.state==='down'?'<span class="dot bad"></span>掉线了，正在重连':'<span class="dot"></span>任何地方都能连',s:'经 Tailscale · wangzan101@github'})}
- ${row({t:'MCP 地址',s:'<span class="mv" style="display:block">'+REMOTE+'</span>',r:'<span class="pill" onclick="toast(\'已复制地址\')">复制</span>'})}</div>
+ ${row({t:'地址',s:'<span class="mv" style="display:block">'+REMOTE+'</span>'})}</div>
  <div class="card" style="margin-top:14px">${row({t:'<span class="red">退出 Tailscale</span>',on:"setState(S.usb||S.wifi?'local':'new');toast('已退出');stack=['settings','home'];render()"})}</div>
  <div class="foot">退出后远程关上，网页版 AI 的授权一起撤销。</div>`},
 
-ais:{t:'已接入的 AI',lv:'第 2 层 · 已接入的 AI',now:'谁能用 Mika，怎么断开',what:'移除、全部撤销是红字；令牌的复制、换一个是灰胶囊；说明只在卡片底下一句。',
- h:()=>`<div class="lab first">经授权接入</div><div class="card">${S.ais.length?S.ais.map((a,i)=>row({t:a.n,s:a.d+' · '+a.t,r:`<span class="redact" onclick="event.stopPropagation();S.ais.splice(${i},1);toast('已移除 ${a.n}');render()">移除</span>`})).join('')+row({t:'<span class="red">全部撤销</span>',on:"S.ais=[];toast('已全部撤销');render()"}):'<div class="empty">还没有。在「接一个新的 AI」里接。</div>'}</div>
- ${S.ais.length?'<div class="foot">移除后它立刻不能再用 Mika，交来的对话留着。</div>':''}
- <div class="lab">凭访问令牌接入</div><div class="card">${row({t:'访问令牌',s:'<span class="mv">nkOZ4-…UCbM</span>',r:`<div class="pills"><span class="pill" onclick="toast('已复制令牌')">复制</span><span class="pill" onclick="toast('已换新令牌，凭旧令牌的都断开了')">换一个</span></div>`})}</div>
- <div class="foot">凭连接说明、MCP 配置或命令行连的 AI 都用它，列不出是谁；换一个后它们全部断开。</div>
- <div class="card" style="margin-top:18px">${row({t:'别的 AI 的对话',v:'8 段',go:'convs'})}</div>`},
+ai:{t:'',lv:'第 2 层 · 一个 AI',now:'这个 AI 是怎么接的、在做什么',what:'上面一张卡说清它是谁；中间是它交来的对话；最下面红字移除。每个 AI 都能单独移除，经 USB 的拔线就断。',
+ h:()=>{const a=S.ais[cur];if(!a)return '<div class="empty">已移除。</div>';
+  const mine=CONVS.filter(c=>c[1]===a.n);
+  return `<div class="lab first">&nbsp;</div><div class="card">${row({t:'接入方式',v:a.via})}${row({t:'怎么接的',v:a.how})}${a.host?row({t:'来自',v:a.host}):''}${row({t:'第一次接入',v:a.first})}${row({t:'最近',v:a.t.replace('用过','')})}</div>
+  <div class="lab">它交来的对话</div><div class="card">${mine.length?mine.map(c=>row({t:c[0],s:c[2],go:'nop'})).join(''):'<div class="empty">还没有交来对话。</div>'}</div>
+  ${a.via==='USB'?'<div class="foot" style="padding-top:18px">经数据线连着的，拔线就断。</div>':`<div class="card" style="margin-top:22px">${row({t:'<span class="red">移除 '+a.n+'</span>',on:"S.ais.splice(cur,1);toast('已移除');goBack()"})}</div><div class="foot">移除后它立刻不能再用 Mika，交来的对话留着。</div>`}`}},
 
-convs:{t:'它们交来的对话',lv:'第 3 层 · 对话',now:'别的 AI 交来的对话',what:'和侧栏里是同一段，点开就接着聊。',
- h:()=>`<div class="lab first">&nbsp;</div><div class="card">${[['看懂车帝「我的」页面','经 Today · 1:53'],['小红书首页查看','电脑交来 · 1:04'],['读取设备信息','电脑交来 · 0:36'],['汽水音乐看广告领 VIP','电脑交来 · 昨天']].map(x=>row({t:x[0],s:x[1],go:'nop'})).join('')}</div>`},
+convs:{t:'和 Mika 的对话',lv:'第 2 层 · 对话',now:'接入的 AI 交给 Mika 的事',what:'和侧栏里是同一段，点开就接着聊；灰字写是哪个 AI 交来的。',
+ h:()=>`<div class="lab first">&nbsp;</div><div class="card">${CONVS.map(x=>row({t:x[0],s:x[1]+' · '+x[2],go:'nop'})).join('')}</div>`},
 
 add:{t:'接一个新的 AI',lv:'第 2 层 · 接一个新的',now:'先找到你的 AI，再照着编号做',what:'每块标题是产品名（找自己的 AI），下面一行灰字说怎么接，编号行一步一件事：左边做什么，中间是值，右边灰胶囊。',
  h:()=>{
@@ -176,9 +190,8 @@ add:{t:'接一个新的 AI',lv:'第 2 层 · 接一个新的',now:'先找到你�
     step(2,'授权页里输入授权码','<span class="big">'+S.code+'</span>',`<span class="pill" onclick="S.code='${nc()}';render()">换一个</span>`):need)}
   <div class="foot" style="padding-bottom:12px">${on?'授权码用一次就换。':'网址要远程连接打开后才有。'}</div>
   ${card('Manus、Claude Code、Codex','在对话里发给它，它自己连上',
-    step(1,'复制连接说明，发给它','','<span class="pill" onclick="toast(\'已复制连接说明\')">复制</span>')+
-    step(2,'它要令牌时给它','<span class="mv">nkOZ4-…UCbM</span>','<span class="pill" onclick="toast(\'已复制令牌\')">复制</span>'))}
-  <div class="foot" style="padding-bottom:12px">${on?'说明里带着远程地址，它在哪儿都能连。':'没开远程时，它要和手机在同一网络里。'}</div>
+    step(1,'复制连接说明，发给它','<span class="sub">地址和访问令牌都在里面</span>','<span class="pill" onclick="toast(\'已复制连接说明\')">复制</span>'))}
+  <div class="foot" style="padding-bottom:12px">${on?'每次复制都带一个新的访问令牌，接上后在「已接入的 AI」里能单独移除。只发给你自己的 AI。':'说明里带着访问令牌，只发给你自己的 AI。没开远程时，它要和手机在同一网络里。'}</div>
   ${card('WorkBuddy、豆包工作','在它的 MCP 或自定义连接器设置里填',on?
     step(1,'服务器网址','<span class="mv" style="display:block">'+REMOTE+'</span>','<span class="pill" onclick="toast(\'已复制网址\')">复制</span>')+
     step(2,'请求头名称','<span class="mv">Authorization</span>','<span class="pill" onclick="toast(\'已复制请求头名称\')">复制</span>')+
@@ -211,7 +224,7 @@ nop:{t:'',lv:'',now:'（不在这次范围）',what:'这一页不变。',h:()=>`
 
 function render(){
  const k=stack[stack.length-1],p=P[k];
- document.getElementById('title').textContent=p.t;
+ document.getElementById('title').textContent=k==='ai'?((S.ais[cur]||{}).n||''):p.t;
  document.getElementById('back').style.visibility=stack.length>1?'visible':'hidden';
  document.getElementById('scr').innerHTML=p.h();
  document.getElementById('lv').textContent=p.lv;

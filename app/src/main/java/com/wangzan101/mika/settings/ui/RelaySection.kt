@@ -90,7 +90,10 @@ private fun GatewaySection(runtime: McpRuntime, onCopy: (String) -> Unit, onUseT
         onCopyAddress = { config.gateway?.let { onCopy(RelayGateway.parse(it).newBuilder().encodedPath("/mcp").build().toString()) } },
         onCopyConfig = { change {
             runtime.relaySettings.pairing()?.let { p ->
-                val text = McpRuntime.clientConfig(RelayGateway.parse(p.gateway).newBuilder().encodedPath("/mcp").build().toString(), runtime.settings.token())
+                // 配置里带的令牌一个 AI 一个,和「接一个新的 AI」里复制的一样
+                val token = runtime.tokenClients.newToken()
+                runtime.issueToken(token, com.wangzan101.mika.core.remote.TokenClients.FROM_CONFIG)
+                val text = McpRuntime.clientConfig(RelayGateway.parse(p.gateway).newBuilder().encodedPath("/mcp").build().toString(), token)
                 withContext(Dispatchers.Main) { onCopy(text) }
             }
         } },

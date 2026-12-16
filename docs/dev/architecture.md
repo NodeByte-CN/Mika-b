@@ -101,7 +101,7 @@
 | `pocket/` | 口袋模式:任务运行时手机被遮挡且环境暗,盖上一层防误触,停下后还遮挡着就锁屏(一直开着,不给开关;手机没有距离、光线传感器时不起作用) |
 | `browser/`、`web/` | 用户用的浏览器;网页接管与网页文件 |
 | `cap/` | 各能力的安卓实现(`phone`、`web`、`sandbox`、`phonedata`、`audio`、`image`、`root`) |
-| `mcp/` | 连接 AI(MCP 服务端)与 MCP 服务器(客户端)的运行时和页面 |
+| `mcp/` | 让 AI 用 Mika(MCP 服务端)与 MCP 服务器(客户端)的运行时和页面 |
 | `miniapp/` | 小应用的安卓一侧(见下) |
 | `memory/`、`skills/`、`knowledge/` | 记忆与个人技能的存储和页面;App 知识、经验路线和屏图的文件存储 |
 | `settings/` | 设置、服务商与密钥、`FeatureFlags` |

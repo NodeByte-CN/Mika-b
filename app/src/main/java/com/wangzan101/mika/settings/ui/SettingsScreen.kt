@@ -240,6 +240,7 @@ fun SettingsScreen(
     // 远程(Tailscale 或网关)开着也算开着
     val mcpOn = mcpNetworkOn || mcpUsbOn || remember(relayConfig, tailscaleConfig) { mcp.remoteOn }
     val mcpClients by mcp.oauth.clients.collectAsState()
+    val mcpTokenClients by mcp.tokenClients.clients.collectAsState()
     val pluginRegistry = remember { (context.applicationContext as com.wangzan101.mika.MikaApp).plugins }
     val pluginRecords by pluginRegistry.plugins.collectAsState()
     // 开发者选项只在调试版和性能测试版里列出:发布版的各开关按评测结果统一定默认值。
@@ -318,7 +319,7 @@ fun SettingsScreen(
             slack = slack,
             onOpenProactive = { page = SettingsPage.Proactive },
             readNotices = remember { (context.applicationContext as com.wangzan101.mika.MikaApp).proactive.enabled }.collectAsState().value,
-            computerAccess = mcpOn, connectedAis = mcpClients.size, onOpenComputerAccess = { page = SettingsPage.ComputerAccess },
+            computerAccess = mcpOn, connectedAis = mcpClients.size + mcpTokenClients.size, onOpenComputerAccess = { page = SettingsPage.ComputerAccess },
             mcpServersCount = mcpServerList?.size, onOpenMcpServers = { page = SettingsPage.McpServers },
             memorySummary = rememberMemorySummary(remember { MemoryRuntime.of(context) }).value,
             onOpenMemory = onOpenMemory, onOpenSkills = onOpenSkills,
@@ -624,7 +625,7 @@ internal fun SettingsContent(
                 RowChevron()
             }
             computerAccess?.let { on ->
-                ListRow(MikaIcons.Globe, stringResource(R.string.mcp_title), onClick = onOpenComputerAccess) {
+                ListRow(MikaIcons.Link, stringResource(R.string.mcp_title), onClick = onOpenComputerAccess) {
                     RowValue(if (on && connectedAis > 0) stringResource(R.string.connect_ais_in_use, connectedAis)
                         else stringResource(if (on) R.string.state_on else R.string.state_off))
                     RowChevron()

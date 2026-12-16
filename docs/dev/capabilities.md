@@ -350,6 +350,8 @@ AI 电话能力在 `core/calls/`(§19([calls.md](calls.md)))。
 ## 看图
 
 有能看图的模型时(architecture.md §12),提供 `phone_describe`/`web_describe`(描述界面)和 `phone_find_visually`/`web_find_visually`(看图定位,`core/screen/vision/Locator.kt`:先在控件树里精确找,找不到才让模型框,再核对名字;定位准度没验证过的模型要有佐证,但这一屏的树不能用、或缺了一块而要找的不在树里时没东西可对照,框照样交出去,标 `unverified`,点完由效果说话)。
+佐证按便宜到贵取第一个拿得到的:框中心那个元素的名字就是要找的字;框和树里一个能点、能填的控件互相咬住(控件树不是看图模型说的,算得上佐证,图标在树里只是没名字时走这条);都没有才再让模型框一次,两次的框互相咬住、看到的字一致就算过。
+所以一次定位通常是两次看图调用(框选 + 红框复看),只有树里那一点上什么都没有时才到三次——第一个框已经复看确认过,第二个框又和它互相咬住,不再为它复看一次。
 描述界面一次要读整屏、写一大段,比定位慢好几倍:提示词里只让它在看不懂是什么页面时用,描述的要求(`roles/describe.md`)也只要简短的四段——可交互元素至多 15 行、每个几个字,不列不是控件的字,长列表只给前几项,线索至多两行。
 截图工具只在主模型能看图时提供。
 图形验证码不自己解,交给用户。
@@ -430,7 +432,7 @@ The MCP client passes each connected server's `instructions` to the model as bou
 - HTTP 接口(CLI、电脑端)这次冻结,照旧经 `RemoteTaskService` 直开任务;MCP 不再走这条路。手机工具由 `PhoneTools`(`core/remote/PhoneTools.kt`,和工具描述 `RemoteTool`、参数错误 `RemoteToolError` 一起)汇总,只给 HTTP 接口用(MCP 上亮屏解锁、打电话、小应用都是跟 Mika 说一句),按构造时是否传入对应能力才注册(HTTP 发现响应对应 `device_control`、`calls`、`miniapps`、`miniapp_import`):`DeviceTools`(`mika_device_state`、`mika_wake_device`、`mika_unlock_device`)、`CallTools`(`mika_call_state`、`mika_call_dial`、`mika_call_answer`、`mika_call_hangup`、`mika_call_takeover`)、`MiniAppTools`(`mika_miniapp_list`、`mika_miniapp_query`、`mika_miniapp_run`、`mika_miniapp_authoring`、`mika_miniapp_open`、`mika_miniapp_save`、`mika_miniapp_import`)。
 - `RemoteEndpoints`(`core/remote/RemoteEndpoints.kt`):完成传输认证后的共用协议路由,持有 `RemoteTaskService`,把 `/api/v1` 交给普通 API、`/mcp` 交给 MCP,并记录近期活动。它不认证连接,由调用者先完成对应入口的认证。
   MCP 经 `ProtocolEndpoint` 挂进来(实现是 core/mcp 的 `McpEndpoint`,装配时传给 `RemoteHost` / `RemoteEndpoints` / `RemoteAccess`),门口拒绝 `/mcp` 上的请求时也由它按 JSON-RPC 格式回错误。依赖只有一个方向:core/mcp 依赖 core/remote,core/remote 不引用 core/mcp(`PackageDependencyTest` 守着)。
-- `RemoteTaskLog`(`core/remote/RemoteTaskLog.kt`):经 HTTP 接口开的任务的记录(只在本机文件里,手机上不再单独列;别的 AI 来过的对话列在 连接 AI › 已接入的 AI 的「别的 AI 的对话」)。
+- `RemoteTaskLog`(`core/remote/RemoteTaskLog.kt`):经 HTTP 接口开的任务的记录(只在本机文件里,手机上不再单独列;别的 AI 来过的对话列在 让 AI 用 Mika 主页的「和 Mika 的对话」)。
   `RemoteEndpoints` 把每次请求的任务入口包一层 `LoggedRemoteTasks`,开任务成功时记一条:时间、经哪条路(USB / 局域网与私有组网 / 远程网关)、来源地址、过 `Redactor` 后截短的目标和任务编号(同一任务重发只记一次),存在 `files/remote_task_log.json`,只留最近 100 条。
   只是记录,不拦请求。
 - `CompanionApi`(`core/remote/CompanionApi.kt`):只读 Web 控制台的三个端点——对话列表、对话轮次(分页、截断)、正在运行的任务;数据由 `RemoteCompanion` 从 App 的对话存储与任务中心现读,不另存状态,也不进入执行路径。网关侧的 `/app` 页面和登录会话在 `companions/relay/console.go`(说明见 `companions/relay/CONSOLE.md`),另见 [anywhere.md](anywhere.md)。
@@ -466,9 +468,9 @@ The MCP client passes each connected server's `instructions` to the model as bou
 - 安全上的几道保证:付款和确认永远不能从电脑放行——HTTP 的回答接口只把回答交给等着追问的任务,经 MCP 来的话由前台按 `answer_task` 交过去,同样放行不了确认;`request_confirmation` 在非手机发起的运行里直接拒绝(`declined_remote`),`ApprovalPolicy` 对非手机发起的付款一律 Deny。
   手机上照常弹出提问、接管的通知。
   运行记录的开始事件写明来源(`RunEvent.TaskStarted.origin` = `mcp`,手机上发起的不写),概要里也有。
-- 设置页「连接 AI」(`mcp/ui/McpScreen.kt` 读状态、接动作,各页在 `mcp/ui/ConnectAiPages.kt`):别的 AI 都经 MCP 连,路默认是远程连接(Tailscale),一层一页。
-  主页顶上一张卡(`ConnectAiUi.hero`):远程就绪给 `/mcp` 地址(点卡进「远程连接」页:账号、地址、退出 Tailscale);Tailscale 登录和开公网的步骤就在卡里;远程没开、只开了 USB / Wi-Fi 时写「只在身边能连」和本机地址;本机监听起不来时「换个端口」;都没开时一个「登录 Tailscale」(远程用自建网关时去网关页)。页面不显示「电脑是否连上」,监听或开关打开不表示有人连着。
-  下面三行:「已接入的 AI」(经授权接入的网页版 AI,可移除 / 全部撤销;凭访问令牌接入的列不出是谁,只有令牌的复制和换一个;「别的 AI 的对话」进 `ExternalConversationsScreen`)、「接一个新的 AI」(一页三块,标题是产品名,下面编号步骤、每步右边「复制」或「换一个」:只填网址的给网址和授权码,在对话里发一段话的给连接说明和令牌,要填请求头或配置的给服务器网址、请求头名称和值,分隔线下面是整段 MCP 配置;网址要远程就绪,请求头和配置开了 Wi-Fi 时也可用本机地址)。整个区只有三种样子:进下一页的整行带 ›,做一件事的是行右边的灰胶囊,会断开连接的(移除、全部撤销、退出 Tailscale)是红字;说明只在卡片底下、「其他连接方式」(经 USB、经 Wi-Fi 两个开关和本机地址;「自建网关」一页,远程正用 Tailscale 时要先退出才能改用;「命令行和 Skill」一页给令牌和 `docs/cli.md`)。
+- 设置页「让 AI 用 Mika」(`mcp/ui/McpScreen.kt` 读状态、接动作,各页在 `mcp/ui/ConnectAiPages.kt`):别的 AI 都经 MCP 连,路默认是远程连接(Tailscale),一层一页。
+  主页顶上一行是远程连接(`ConnectAiUi.hero`):就绪时只有「远程连接 · 已就绪」一行(点进去是账号、地址、退出 Tailscale,地址只显示,复制在「接一个新的 AI」里);Tailscale 登录和开公网的步骤就在卡里;远程没开、只开了 USB / Wi-Fi 时写「只在身边能连」和一个「去打开」;本机监听起不来时「换个端口」;都没开时一个「登录 Tailscale」(远程用自建网关时去网关页),这时又没有 AI 就只有这张卡。页面不显示「电脑是否连上」,监听或开关打开不表示有人连着。
+  下面依次是「接一个新的 AI」、「和 Mika 的对话」(进 `ExternalConversationsScreen`)、「已接入的 AI」和「其他连接方式」。「已接入的 AI」把经授权码的(`RemoteOAuth`)和凭令牌的(`TokenClients`,存在 `token-clients.json`)放一个列表(`ConnectAiUi.ais`),最近用过的在前,名字后面的小标签是经远程 / Wi-Fi / USB,点一个进单个 AI 的页:接入方式、怎么接的、第一次接入、最近用过、它交来的对话(按它报的名字对对话的 via,命令行对 `mcp-` 对话),最下面红字移除,没有「全部撤销」。凭令牌的:每次复制连接说明、请求头的值、MCP 配置、命令行令牌,`McpRuntime.issueToken` 发一个新令牌(只存摘要,记着从哪复制的),`RemoteAccess` 的 `grants` 认它并在请求上带 `accessGrant`,`RemoteEndpoints` 每个请求记一笔(自己的令牌按令牌记,名字没报也记;以前共用的令牌、USB 的按名字记,名字还不知道的不记),移除就删掉那个令牌;复制了没人用的 7 天失效。以前共用的访问令牌照样认,移除用它的 AI 会换掉它、用它的一起断开,先弹窗说清;经 USB 的拔线就断,不给移除。设置行的数两种一起算。「接一个新的 AI」(顶上一段话列出能接的 AI,不按产品分块,同一个 AI 往往几种接法都行;下面三种接法三选一,按用得多少排,块与块之间写「或」,标题前是图标不是序号,读起来不是三步:填地址和令牌给服务器网址、请求头名称和值,分隔线下面是整段 MCP 配置;只填网址加授权码给网址和授权码;发一段话给连接说明(带令牌,远程就绪时写明就连这台的公网地址、不走数据线)。每样右边「复制」或「换一个」,不再有说明文字;网址要远程就绪,没开时那一块只有「去打开」,请求头和配置开了 Wi-Fi 时也可用本机地址)。整个区只有三种样子:进下一页的整行带 ›,做一件事的是行右边的灰胶囊,会断开连接的(移除、退出 Tailscale)是红字;说明只在卡片底下(「接一个新的 AI」没有说明)。「其他连接方式」(经 USB、经 Wi-Fi 两个开关和本机地址;「自建网关」一页,远程正用 Tailscale 时要先退出才能改用;「命令行和 Skill」一页给令牌和 `docs/cli.md`)。
   没有查看历史和唤醒解锁的开关:历史一直可读,亮屏和解锁只看 设置 › 手机操作 的「亮屏和解锁」。常驻通知由系统通知设置管。地址沿用页面内两秒刷新。
   `ConnectAiUiTest` 验证顶上那张卡和配置地址怎么选,`ConnectAiScreenTest` 验证各页内容和按钮回调。
 

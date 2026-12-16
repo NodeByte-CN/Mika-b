@@ -232,7 +232,7 @@ Phone app control needs wireless debugging paired once in the "Set up phone cont
 
 ## Try it
 
-At the top of an empty conversation is a nebula of the apps you use; as the light moves to an app, the line under the greeting changes to an example for it. Tap the example or an icon in the nebula to put that sentence in the input, edit it and send. When you start typing, the nebula dims and pauses and the example steps aside, and nothing else shows above the input; they come back as soon as the keyboard closes. Or try something like:
+An empty conversation shows a greeting in the middle of the screen and three examples under it: first a few about Mika itself (star it on GitHub, follow the author); once you have tapped one, its place goes to a hand-picked example for an app you have installed, each from a different kind of task. Tap one to put that sentence in the input, edit it and send. When you start typing the examples step aside and only the greeting stays; they come back as soon as the keyboard closes. Or try something like:
 
 - "Summarize what my WeChat group talked about today"
 - "Open Xiaohongshu and summarize what this creator posted recently"

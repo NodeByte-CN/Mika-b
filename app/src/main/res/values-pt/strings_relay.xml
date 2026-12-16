@@ -29,8 +29,6 @@
     <string name="relay_web_approved">autorizada %1$s</string>
     <string name="relay_web_used">usada %1$s</string>
     <string name="relay_web_remove">Remover</string>
-    <string name="relay_web_revoke_all">Revogar tudo</string>
-    <string name="relay_web_remove_note">Uma IA removida perde o acesso na hora e precisa ser autorizada de novo. As tarefas que ela deu ao Mika continuam nas conversas.</string>
     <string name="ts_starting">Conectando ao Tailscale…</string>
     <string name="ts_wait_funnel">Conectado como %1$s; falta o acesso público</string>
     <string name="ts_failed">Erro de conexão, tentando de novo</string>

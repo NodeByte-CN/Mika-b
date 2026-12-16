@@ -7,7 +7,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
-/** 「连接 AI」主页顶上那张卡说什么、「填配置」用哪个地址:远程优先,远程没开才看身边的路。 */
+/** 「让 AI 用 Mika」主页顶上那张卡说什么、「填配置」用哪个地址:远程优先,远程没开才看身边的路。 */
 class ConnectAiUiTest {
     private val off = ConnectAiUi(McpServerState.Off, usb = false, wifi = false, port = 8765)
     private val ready = off.copy(tailscaleOn = true, tailscale = TailscaleNode.State.Ready("https://m.ts.net", "me"), publicBase = "https://m.ts.net")

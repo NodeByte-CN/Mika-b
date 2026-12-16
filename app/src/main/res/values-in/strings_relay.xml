@@ -29,8 +29,6 @@
     <string name="relay_web_approved">diotorisasi %1$s</string>
     <string name="relay_web_used">dipakai %1$s</string>
     <string name="relay_web_remove">Hapus</string>
-    <string name="relay_web_revoke_all">Cabut semua</string>
-    <string name="relay_web_remove_note">AI yang dihapus langsung kehilangan akses dan harus diotorisasi lagi. Tugas yang diberikannya ke Mika tetap ada di percakapan.</string>
     <string name="ts_starting">Menghubungkan ke Tailscale…</string>
     <string name="ts_wait_funnel">Masuk sebagai %1$s, akses publik belum aktif</string>
     <string name="ts_failed">Kesalahan koneksi, mencoba lagi</string>

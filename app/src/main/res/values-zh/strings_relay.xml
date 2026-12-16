@@ -29,8 +29,6 @@
     <string name="relay_web_approved">%1$s授权</string>
     <string name="relay_web_used">%1$s用过</string>
     <string name="relay_web_remove">移除</string>
-    <string name="relay_web_revoke_all">全部撤销</string>
-    <string name="relay_web_remove_note">移除后这个 AI 立刻失去访问，要用得重新授权。它交给 Mika 的任务照常留在对话里。</string>
     <string name="ts_starting">正在连接 Tailscale…</string>
     <string name="ts_wait_funnel">已登录 %1$s，还差公网访问</string>
     <string name="ts_failed">连接出错，正在重试</string>

@@ -29,8 +29,6 @@
     <string name="relay_web_approved">%1$s に認可</string>
     <string name="relay_web_used">%1$s に使用</string>
     <string name="relay_web_remove">削除</string>
-    <string name="relay_web_revoke_all">すべて取り消す</string>
-    <string name="relay_web_remove_note">削除した AI はすぐにアクセスできなくなり、使うには再認可が必要です。Mika に渡したタスクは会話に残ります。</string>
     <string name="ts_starting">Tailscale に接続中…</string>
     <string name="ts_wait_funnel">%1$s でログイン済み、公開アクセスはまだです</string>
     <string name="ts_failed">接続エラー、再試行中</string>

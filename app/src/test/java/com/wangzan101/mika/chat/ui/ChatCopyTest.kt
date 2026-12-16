@@ -24,13 +24,13 @@ class ChatCopyTest {
         assertEquals(ChatCopy.examples.map { it.title to it.prompt }, ChatCopy.recommendationSeeds())
     }
 
-    /** 顶部推广卡:三张,第一张是 GitHub star,每张都有标题、说明和提示词。 */
+    /** 空对话的推广:三条,第一条是 GitHub star,每条都有标题和提示词。 */
     @Test fun promosStartWithGithubStar() {
         val promos = ChatCopy.promos
         assertEquals(3, promos.size)
         assertEquals(ChatCopy.ExampleKind.Web, promos.first().kind)
         assertTrue(promos.first().prompt.contains("https://github.com/wangzan101/mika"))
-        promos.forEach { assertTrue(it.title.isNotBlank() && it.prompt.isNotBlank() && !it.blurb.isNullOrBlank()) }
+        promos.forEach { assertTrue(it.title.isNotBlank() && it.prompt.isNotBlank()) }
     }
 
     @Test fun taskCostShowsTwoDecimalPlaces() {

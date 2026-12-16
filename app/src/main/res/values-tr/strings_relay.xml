@@ -29,8 +29,6 @@
     <string name="relay_web_approved">yetki: %1$s</string>
     <string name="relay_web_used">kullanım: %1$s</string>
     <string name="relay_web_remove">Kaldır</string>
-    <string name="relay_web_revoke_all">Tümünü iptal et</string>
-    <string name="relay_web_remove_note">Kaldırılan yapay zekânın erişimi hemen kesilir; kullanmak için yeniden yetki gerekir. Mika’ya verdiği görevler sohbetlerde kalır.</string>
     <string name="ts_starting">Tailscale’e bağlanıyor…</string>
     <string name="ts_wait_funnel">%1$s olarak giriş yapıldı, genel erişim henüz açık değil</string>
     <string name="ts_failed">Bağlantı hatası, yeniden deneniyor</string>

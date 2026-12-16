@@ -14,13 +14,14 @@ import com.wangzan101.mika.ui.theme.MikaType
 /** 跳转目标行高亮停留多久(毫秒)。 */
 internal const val JUMP_HIGHLIGHT_MS = 1_800L
 
-/** 输入栏外壳的左右留白;空态的推荐卡片也按它和输入框左右对齐。 */
+/** 输入栏外壳的左右留白。 */
 internal val ComposerInset = 12.dp
 
 internal val FileTileShape = MikaShapes.Tile
-internal val EmptyLead = MikaType.Value
 /** 空对话的问候:比大标题轻一档(中粗),字距略收。 */
 internal val EmptyGreeting = MikaType.LargeTitle.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, letterSpacing = (-0.3).sp)
+/** 空对话问候下面的示例:比正文小一档。 */
+internal val EmptyIdeaText = TextStyle(fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight.Normal)
 internal val BubbleText = MikaType.Body.copy(fontSize = 15.sp)
 /** 回答:正文字号,两端对齐(中文整段行尾整齐,最后一行除外)。 */
 /** Mika 回答的正文:左对齐(两端对齐会把字撑开)、行高约 1.55 倍(段内紧凑,段与段靠段距拉开)、字距略松。 */

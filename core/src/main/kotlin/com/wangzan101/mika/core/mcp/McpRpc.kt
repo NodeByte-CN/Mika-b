@@ -278,9 +278,13 @@ object McpEndpoint : ProtocolEndpoint {
     override fun handle(
         req: HttpRequest, service: RemoteTaskService, phone: PhoneTools, desk: ExternalDesk?, serverVersion: String, onClient: (String?) -> Unit,
     ): HttpResponse {
-        val tools: McpTools = desk?.let { McpDeskTools(it, req.accessClient, req.watch) { names[req.source] } } ?: NoTools
+        // 老一代协议只在握手时报名字,之后的调用按「同一个客户端」([HttpRequest.connection])认回来
+        val tools: McpTools = desk?.let { McpDeskTools(it, req.accessClient, req.watch) { names[req.connection] } } ?: NoTools
         return McpRpc(tools, serverVersion) { _, name ->
-            if (name != null) names[req.source] = name
+            if (name != null) {
+                names[req.connection] = name
+                if (names.size > 256) names.keys.firstOrNull()?.let(names::remove)
+            }
             onClient(name)
         }.handle(req)
     }

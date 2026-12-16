@@ -29,8 +29,6 @@
     <string name="relay_web_approved">ủy quyền %1$s</string>
     <string name="relay_web_used">dùng %1$s</string>
     <string name="relay_web_remove">Gỡ</string>
-    <string name="relay_web_revoke_all">Thu hồi tất cả</string>
-    <string name="relay_web_remove_note">AI bị gỡ mất quyền truy cập ngay và phải ủy quyền lại. Các tác vụ nó giao cho Mika vẫn nằm trong cuộc trò chuyện.</string>
     <string name="ts_starting">Đang kết nối Tailscale…</string>
     <string name="ts_wait_funnel">Đã đăng nhập %1$s, chưa bật truy cập công khai</string>
     <string name="ts_failed">Lỗi kết nối, đang thử lại</string>

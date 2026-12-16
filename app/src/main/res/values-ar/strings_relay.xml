@@ -29,8 +29,6 @@
     <string name="relay_web_approved">فُوِّض %1$s</string>
     <string name="relay_web_used">استُخدم %1$s</string>
     <string name="relay_web_remove">إزالة</string>
-    <string name="relay_web_revoke_all">إلغاء الكل</string>
-    <string name="relay_web_remove_note">يفقد الذكاء الاصطناعي المُزال الوصول فورًا ويجب تفويضه من جديد. تبقى المهام التي أعطاها لـ Mika في المحادثات.</string>
     <string name="ts_starting">جارٍ الاتصال بـ Tailscale…</string>
     <string name="ts_wait_funnel">تم تسجيل الدخول باسم %1$s، ولم يُفعَّل الوصول العام بعد</string>
     <string name="ts_failed">خطأ في الاتصال، تجري إعادة المحاولة</string>

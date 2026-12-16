@@ -29,8 +29,6 @@
     <string name="relay_web_approved">авторизован %1$s</string>
     <string name="relay_web_used">использован %1$s</string>
     <string name="relay_web_remove">Удалить</string>
-    <string name="relay_web_revoke_all">Отозвать все</string>
-    <string name="relay_web_remove_note">Удалённый ИИ сразу теряет доступ, для работы его нужно авторизовать заново. Задачи, которые он дал Mika, остаются в беседах.</string>
     <string name="ts_starting">Подключение к Tailscale…</string>
     <string name="ts_wait_funnel">Вход выполнен как %1$s, публичный доступ ещё не включён</string>
     <string name="ts_failed">Ошибка подключения, повторяем</string>

@@ -305,7 +305,6 @@
     <string name="chat_example_schedule_title">Установите ежедневное напоминание</string>
     <string name="chat_example_pdf">Суммируй PDF, который я пришлю, в короткую выжимку.</string>
     <string name="chat_example_schedule">Каждое утро в 8 напоминай мне проверить погоду.</string>
-    <string name="chat_empty_value">Скажи одну фразу — Mika всё сделает</string>
     <string name="saved_task_save">Сохранить как задачу</string>
     <string name="task_field_add">Пропуск, который заполняется каждый раз</string>
     <string name="task_field_hint">Например, «город»: каждый раз при запуске задачи сначала спросят, что подставить.</string>
@@ -334,11 +333,7 @@
     <string name="chat_idea_screenshot">Найди мой последний скриншот</string>
     <string name="chat_idea_meeting">Добавь встречу завтра в 15:00</string>
     <!-- 空对话推广卡上的一句话说明;完整提示词点了才填进输入框 -->
-    <string name="chat_example_github_star_blurb">Поддержи открытый проект Mika</string>
-    <string name="chat_example_follow_blurb">Подпишись на автора и заходи в чат</string>
-    <string name="chat_example_group_summary_blurb">Непрочитанное за сегодня в одной строке</string>
     <string name="chat_example_share_title">Поделиться Mika с другом</string>
-    <string name="chat_example_share_blurb">Посоветуйте тому, кому пригодится</string>
     <string name="chat_example_share">Поделись ссылкой на проект Mika https://github.com/wangzan101/mika с другом и расскажи, что он умеет управлять телефоном.</string>
     <string name="chat_video">Видео</string>
     <string name="chat_video_play">Воспроизвести</string>

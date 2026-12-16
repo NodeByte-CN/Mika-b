@@ -22,16 +22,16 @@ Not sure? If you can add MCP servers, use MCP; otherwise use the Skill.
 
 ## Step 2: pick a connection (USB or Wi-Fi / VPN)
 
-Both entry points work over either connection. The easiest way is to copy the instructions on the second card (Manus, Claude Code, Codex) in Settings › Connect AI › Connect a new AI on the phone, send it to the AI on the computer and let it choose and connect; to do it yourself, follow the steps below.
+Both entry points work over either connection. The easiest way is to copy the setup instructions under "Send it a message to connect itself" in Settings › Use from other AIs › Connect a new AI on the phone, send it to the AI on the computer and let it choose and connect; to do it yourself, follow the steps below.
 
 | | USB (recommended) | Wi-Fi / private VPN |
 | --- | --- | --- |
 | When | The phone is on a cable to the computer | No cable, or you're away from the phone (remote use) |
-| How to turn it on | One command on the computer, without touching the phone; the CLI's `connect` does it for you | Turn on "Connect through Wi-Fi" in Settings › Connect AI › Other ways to connect on the phone; off by default |
+| How to turn it on | One command on the computer, without touching the phone; the CLI's `connect` does it for you | Turn on "Connect through Wi-Fi" in Settings › Use from other AIs › Other ways to connect on the phone; off by default |
 | The computer needs | adb (Android platform-tools), with the phone listed as `device` in `adb devices` | To be on the same Wi-Fi as the phone, or in the same private VPN network |
 | Where it listens | On the phone itself only; not reachable over Wi-Fi | Accepts only LAN and private VPN addresses; public addresses and mobile data are refused |
 
-Each connection has its own switch and token, and both can be on at once. When the computer or a web AI is not on the same network, turn on remote connection from the card at the top of the Connect AI page (Tailscale or a self-hosted gateway); see [Computer access (MCP)](mcp.en.md#remote-access). The connection is plain HTTP, so use it only on networks you trust, and don't share the token. Payments and anything that needs your consent can only be handled on the phone; tasks from the computer never approve them for you.
+Each connection has its own switch and token, and both can be on at once. When the computer or a web AI is not on the same network, turn on remote connection from the card at the top of the Use from other AIs page (Tailscale or a self-hosted gateway); see [Computer access (MCP)](mcp.en.md#remote-access). The connection is plain HTTP, so use it only on networks you trust, and don't share the token. Payments and anything that needs your consent can only be handled on the phone; tasks from the computer never approve them for you.
 
 ## Step 3: follow the guide
 

@@ -266,7 +266,6 @@
     <string name="chat_example_schedule_title">Atur pengingat harian</string>
     <string name="chat_example_pdf">Ringkas PDF yang saya kirim menjadi intisari singkat.</string>
     <string name="chat_example_schedule">Setiap pagi jam 8, ingatkan saya untuk memeriksa cuaca.</string>
-    <string name="chat_empty_value">Cukup satu kalimat, Mika yang menyelesaikannya</string>
     <string name="saved_task_save">Simpan sebagai tugas</string>
     <string name="task_field_add">Isian yang diisi tiap kali</string>
     <string name="task_field_hint">Misalnya "kota": setiap kali tugas ini dipakai, kamu ditanya dulu mau diisi apa.</string>
@@ -295,11 +294,7 @@
     <string name="chat_idea_screenshot">Temukan tangkapan layar terbaru saya</string>
     <string name="chat_idea_meeting">Tambahkan rapat besok pukul 15.00</string>
     <!-- 空对话推广卡上的一句话说明;完整提示词点了才填进输入框 -->
-    <string name="chat_example_github_star_blurb">Dukung proyek sumber terbuka Mika</string>
-    <string name="chat_example_follow_blurb">Ikuti pembuatnya dan gabung obrolan</string>
-    <string name="chat_example_group_summary_blurb">Ringkas pesan belum dibaca hari ini</string>
     <string name="chat_example_share_title">Bagikan Mika ke teman</string>
-    <string name="chat_example_share_blurb">Rekomendasikan ke yang butuh</string>
     <string name="chat_example_share">Bagikan tautan proyek Mika https://github.com/wangzan101/mika ke seorang teman, dan bilang Mika bisa mengoperasikan ponsel untuknya.</string>
     <string name="chat_video">Video</string>
     <string name="chat_video_play">Putar</string>

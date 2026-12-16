@@ -292,7 +292,6 @@
     <string name="chat_example_schedule_title">Pon un recordatorio diario</string>
     <string name="chat_example_pdf">Resume el PDF que te envío en un resumen corto.</string>
     <string name="chat_example_schedule">Cada mañana a las 8, recuérdame consultar el tiempo.</string>
-    <string name="chat_empty_value">Dilo una vez y Mika lo resuelve</string>
     <string name="saved_task_save">Guardar como tarea</string>
     <string name="task_field_add">Hueco para rellenar cada vez</string>
     <string name="task_field_hint">Por ejemplo «ciudad»: cada vez que uses esta tarea, primero te pregunta qué poner.</string>
@@ -321,11 +320,7 @@
     <string name="chat_idea_screenshot">Busca mi captura de pantalla más reciente</string>
     <string name="chat_idea_meeting">Añade una reunión mañana a las 3 p. m.</string>
     <!-- 空对话推广卡上的一句话说明;完整提示词点了才填进输入框 -->
-    <string name="chat_example_github_star_blurb">Apoya el proyecto de código abierto Mika</string>
-    <string name="chat_example_follow_blurb">Sigue al autor y únete al chat</string>
-    <string name="chat_example_group_summary_blurb">Ponte al día con los mensajes de hoy</string>
     <string name="chat_example_share_title">Comparte Mika con un amigo</string>
-    <string name="chat_example_share_blurb">Recomiéndalo a quien le sirva</string>
     <string name="chat_example_share">Comparte el enlace del proyecto Mika https://github.com/wangzan101/mika con un amigo y cuéntale que puede manejar el teléfono por él.</string>
     <string name="chat_video">Vídeo</string>
     <string name="chat_video_play">Reproducir</string>

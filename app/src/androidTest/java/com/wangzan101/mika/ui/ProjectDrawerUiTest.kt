@@ -172,10 +172,10 @@ class ProjectDrawerUiTest {
         fun bounds(node: androidx.compose.ui.test.SemanticsMatcher) = compose.onAllNodes(node, useUnmergedTree = true)[0].getUnclippedBoundsInRoot()
         val drawer = bounds(hasTestTag("drawer"))
         fun fromLeft(node: androidx.compose.ui.test.SemanticsMatcher) = (bounds(node).left - drawer.left).value
-        val navText = context.getString(R.string.file_library_title)
+        val navText = context.getString(R.string.recommendations_title)
         val second = fromLeft(hasTestTag("project-name"))
         assertEquals(60f, second, 0.5f)
-        assertEquals(second, fromLeft(hasText(navText) and hasAnyAncestor(hasTestTag("drawer-files"))), 0.5f)
+        assertEquals(second, fromLeft(hasText(navText) and hasAnyAncestor(hasTestTag("drawer-saved-tasks"))), 0.5f)
         assertEquals(second, fromLeft(hasText("成员聊天") and hasAnyAncestor(hasTestTag("conversation-row"))), 0.5f)
         assertEquals(24f, fromLeft(hasText("独立对话") and hasAnyAncestor(hasTestTag("conversation-row"))), 0.5f)
         compose.onAllNodes(hasTestTag("conversation-time"), useUnmergedTree = true).fetchSemanticsNodes().forEach {

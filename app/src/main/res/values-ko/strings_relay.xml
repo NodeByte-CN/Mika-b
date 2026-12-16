@@ -29,8 +29,6 @@
     <string name="relay_web_approved">%1$s 인증</string>
     <string name="relay_web_used">%1$s 사용</string>
     <string name="relay_web_remove">삭제</string>
-    <string name="relay_web_revoke_all">모두 취소</string>
-    <string name="relay_web_remove_note">삭제한 AI는 즉시 접근이 끊기며, 다시 쓰려면 다시 인증해야 합니다. Mika에 맡긴 작업은 대화에 그대로 남습니다.</string>
     <string name="ts_starting">Tailscale에 연결하는 중…</string>
     <string name="ts_wait_funnel">%1$s(으)로 로그인됨, 공개 접근은 아직 꺼져 있음</string>
     <string name="ts_failed">연결 오류, 다시 시도하는 중</string>

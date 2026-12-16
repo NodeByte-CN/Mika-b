@@ -266,7 +266,6 @@
     <string name="chat_example_schedule_title">设置定时提醒</string>
     <string name="chat_example_pdf">把发来的 PDF 整理成一段摘要</string>
     <string name="chat_example_schedule">每天早上 8 点提醒我查今天的天气</string>
-    <string name="chat_empty_value">说一句话，Mika 帮你把事办成</string>
     <string name="saved_task_save">存为常用任务</string>
     <string name="task_field_add">每次要填的空</string>
     <string name="task_field_hint">比如「城市」：每次用这条任务时，先问你填什么。</string>
@@ -295,11 +294,7 @@
     <string name="chat_idea_screenshot">找出相册里最近的截图</string>
     <string name="chat_idea_meeting">明天下午三点加个会议日程</string>
     <!-- 空对话推广卡上的一句话说明;完整提示词点了才填进输入框 -->
-    <string name="chat_example_github_star_blurb">支持一下 Mika 开源项目</string>
-    <string name="chat_example_follow_blurb">去小红书关注，再进群交流</string>
-    <string name="chat_example_group_summary_blurb">一句话看完内测群今天聊了啥</string>
     <string name="chat_example_share_title">把 Mika 分享给朋友</string>
-    <string name="chat_example_share_blurb">推荐给用得上的朋友</string>
     <string name="chat_example_share">把 Mika 的项目链接 https://github.com/wangzan101/mika 分享给一个朋友，告诉他 Mika 能帮人操作手机</string>
     <string name="chat_video">视频</string>
     <string name="chat_video_play">播放</string>

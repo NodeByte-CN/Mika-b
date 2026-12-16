@@ -266,7 +266,6 @@
     <string name="chat_example_schedule_title">Đặt nhắc nhở hằng ngày</string>
     <string name="chat_example_pdf">Tóm tắt PDF bạn gửi thành một bản tóm tắt ngắn.</string>
     <string name="chat_example_schedule">Mỗi sáng lúc 8 giờ, nhắc tôi kiểm tra thời tiết.</string>
-    <string name="chat_empty_value">Chỉ cần một câu, Mika lo trọn việc cho bạn</string>
     <string name="saved_task_save">Lưu thành tác vụ</string>
     <string name="task_field_add">Chỗ trống điền mỗi lần</string>
     <string name="task_field_hint">Ví dụ "thành phố": mỗi lần dùng tác vụ này sẽ hỏi bạn điền gì trước.</string>
@@ -293,11 +292,7 @@
     <string name="chat_idea_email">Email mới nhất của tôi nói gì?</string>
     <string name="chat_idea_screenshot">Tìm ảnh chụp màn hình gần nhất</string>
     <string name="chat_idea_meeting">Thêm cuộc họp lúc 3 giờ chiều mai</string>
-    <string name="chat_example_github_star_blurb">Ủng hộ dự án mã nguồn mở Mika</string>
-    <string name="chat_example_follow_blurb">Theo dõi tác giả và cùng trò chuyện</string>
-    <string name="chat_example_group_summary_blurb">Tóm tắt tin chưa đọc hôm nay trong một dòng</string>
     <string name="chat_example_share_title">Chia sẻ Mika với bạn bè</string>
-    <string name="chat_example_share_blurb">Giới thiệu cho người bạn cần đến nó</string>
     <string name="chat_example_share">Chia sẻ liên kết dự án Mika https://github.com/wangzan101/mika với một người bạn và nói rằng nó có thể thao tác điện thoại giúp họ.</string>
     <string name="chat_video">Video</string>
     <string name="chat_video_play">Phát</string>

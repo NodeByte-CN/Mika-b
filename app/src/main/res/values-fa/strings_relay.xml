@@ -29,8 +29,6 @@
     <string name="relay_web_approved">مجوز %1$s</string>
     <string name="relay_web_used">استفاده %1$s</string>
     <string name="relay_web_remove">حذف</string>
-    <string name="relay_web_revoke_all">لغو همه</string>
-    <string name="relay_web_remove_note">هوش مصنوعیِ حذف‌شده فوراً دسترسی‌اش را از دست می‌دهد و باید دوباره مجوز بگیرد. کارهایی که به Mika داده در گفت‌وگوها می‌مانند.</string>
     <string name="ts_starting">در حال اتصال به Tailscale…</string>
     <string name="ts_wait_funnel">با %1$s وارد شده‌اید، دسترسی عمومی هنوز روشن نیست</string>
     <string name="ts_failed">خطای اتصال، در حال تلاش دوباره</string>

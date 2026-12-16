@@ -6,6 +6,8 @@
 
 With "Computer access" on, Mika is an MCP server: an AI on your computer or on the web (an MCP client) can talk to Mika the way you do, passing on your own words. Mika does the work on the phone its own way (operating apps, using the built-in browser, working with files), and the AI sees the progress and the results and tells you as they are. Mika on the phone decides how.
 
+All of this lives on the "Use from other AIs" page on the phone: the top row of the sidebar, also in Settings.
+
 There are two ways to connect. Each has its own switch and token, and both can be on at once:
 
 - **Over USB (recommended)**: with the phone on a cable and USB debugging on, one command on the computer turns it on, without touching the phone. It listens on the phone itself only, so it can't be reached over Wi-Fi.
@@ -53,7 +55,7 @@ adb shell cat /sdcard/Android/data/com.wangzan101.mika/files/mcp-usb.json
 
 Once it's on:
 
-- A "Computer access is on" notification stays in the shade, and it stays on while Mika is in the background. While remote connection is off, the card at the top of Settings › Connect AI on the phone says "Only reachable nearby".
+- A "Computer access is on" notification stays in the shade, and it stays on while Mika is in the background. While remote connection is off, the card at the top of Settings › Use from other AIs on the phone says "Only reachable nearby".
 - **After you unplug and replug the cable** (or adb on the computer restarts), run `adb forward tcp:8765 tcp:8765` again. The token stays the same.
 - Running the command in step 1 again while it's on keeps the token, so clients you already set up keep working.
 - **It turns off when the phone restarts.** Run the command in step 1 again; the token is new then, so update it in your client config.
@@ -64,7 +66,7 @@ To turn it off (any of these; the old token stops working at once and the connec
 adb shell sh /sdcard/Android/data/com.wangzan101.mika/files/connect-computer.sh off
 ```
 
-Or switch off "Connect through USB" in Settings › Connect AI › Other ways to connect on the phone, or tap "Turn off" on the notification (which also turns off the Wi-Fi mode if it's on).
+Or switch off "Connect through USB" in Settings › Use from other AIs › Other ways to connect on the phone, or tap "Turn off" on the notification (which also turns off the Wi-Fi mode if it's on).
 
 What the script does can also be done with plain commands (after turning it on, the connection info file takes a second or two to appear):
 
@@ -78,16 +80,16 @@ adb shell am start-foreground-service -n com.wangzan101.mika/.mcp.McpService -a 
 
 ### Turning it on
 
-1. In Mika, open Settings › Connect AI › Other ways to connect and turn on "Connect through Wi-Fi" under "Computer nearby". Network access is off by default.
+1. In Mika, open Settings › Use from other AIs › Other ways to connect and turn on "Connect through Wi-Fi" under "Computer nearby". Network access is off by default.
 2. While it is on, a "Computer access is on" notification stays in the shade to show Mika is listening in the background; its "Turn off" button switches it off right there.
-3. Once it is on, the phone's addresses (such as `http://192.168.1.5:8765`) are listed under "Connect through Wi-Fi"; tap the one the computer can reach to copy it, then go back to the Connect AI page and tap "Copy" next to "Access token" under "Connected AIs". In your MCP client, add the address with `/mcp` appended and the header `Authorization: Bearer <token>`, for example
+3. Once it is on, the phone's addresses (such as `http://192.168.1.5:8765`) are listed under "Connect through Wi-Fi"; tap the one the computer can reach to copy it, then go back to the Use from other AIs page and copy "Header value" under "Enter the address and token" in "Connect a new AI" (or copy the whole "MCP config"). In your MCP client, add the address with `/mcp` appended and the header `Authorization: Bearer <token>`, for example
 
    ```json
    {"mcpServers": {"mika": {"url": "http://192.168.1.5:8765/mcp", "headers": {"Authorization": "Bearer <token>"}}}}
    ```
 4. Connect or refresh tools in the client; once it lists Mika's tools, it is connected.
 
-Every way of connecting another AI is under "Connect a new AI" on the Connect AI page; pick by what that AI asks you for: each card is titled with product names and lists one step per row, each with **Copy** on the right. AIs that only take a URL (claude.ai, Claude Desktop, Today) use the first card: copy the URL and enter the code on its authorization page, see Web AIs below. AIs you message in a chat (Manus, Claude Code, Codex) use the second: copy the instructions and send them; the AI picks the Skill, CLI or MCP itself and connects, and you copy the token from the next step when it asks. AIs that want a header or a config (WorkBuddy, Doubao) use the third: copy the server URL, the header name `Authorization` and the header value `Bearer <token>`, choose HTTP as the transport, or copy the whole "MCP config (JSON)" below the divider. The first card needs remote connection turned on; the third works once remote connection or "Connect through Wi-Fi" is on. "Copy" and "New token" for the access token are under "Connected AIs". "Other ways to connect" holds the USB and Wi-Fi switches, "Self-hosted gateway" and "Command line and Skill"; the "Command line and Skill" page has the access token and "Install and command docs" (opens the [command-line guide](cli.en.md)). With the CLI, network mode uses the HTTP origin and a token file (`mika connect --url http://ADDRESS:8765 --token-file …`), without MCP configuration. To hide the persistent notification, long-press it and turn that kind of notification off in the system; computer access keeps working.
+Every way of connecting another AI is under "Connect a new AI" on the Use from other AIs page; a paragraph at the top lists the AIs that can connect, and below it are three ways to pick one from (the cards are separated by "or"; they are not steps), chosen by what that AI asks you to fill in, each item with **Copy** on the right. **Enter the address and token**: for AIs whose MCP settings take a URL and a header or a pasted JSON (WorkBuddy, Doubao, Cursor, the config files of Claude Code and Codex); copy the server URL, the header name `Authorization` and the header value `Bearer <token>`, choose HTTP as the transport, or copy the whole "MCP config (JSON)" below the divider. **Just the URL, then a code on its sign-in page**: for web AIs that only have a URL box and cannot set headers (claude.ai, Claude Desktop, Today); copy the URL and enter the code on its authorization page, see Web AIs below. **Send it a message to connect itself**: for agents that set things up themselves (Manus, Claude Code, Codex); copy the setup instructions and send them, and the AI picks the Skill, CLI or MCP itself and connects. The instructions carry the access token (and, once remote connection is ready, this phone's public address with a note not to use a USB cable), so there is no separate token to hand over; send them only to your own AI. The code way needs remote connection turned on (until then that card only offers to turn it on); the address-and-token way works once remote connection or "Connect through Wi-Fi" is on. Each time you copy the setup message, the header value, the MCP config or the command-line access token, it carries a new token, one per AI; a copied token nobody uses stops working after 7 days. Once remote connection is ready, the top of the Use from other AIs page is a single "Remote connection · Ready" row, followed by "Connect a new AI" and "Conversations with Mika", then "Connected AIs" lists every AI that has connected (signed in with a code, connected with a token, or over a USB cable), with a small tag after the name for remote, Wi-Fi or USB and when it was last used underneath. Tap one to see how it connected and its conversations, with "Remove" at the bottom: its token or sign-in stops working at once, and its conversations stay. AIs on a USB cable disconnect when unplugged and are not removed here. The access token that earlier versions shared still works; AIs that use it are listed too, and removing one of them replaces that shared token, disconnecting the others that use it (the page says so first). "Other ways to connect" holds the USB and Wi-Fi switches, "Self-hosted gateway" and "Command line and Skill"; the "Command line and Skill" page has the access token and "Install and command docs" (opens the [command-line guide](cli.en.md)). With the CLI, network mode uses the HTTP origin and a token file (`mika connect --url http://ADDRESS:8765 --token-file …`), without MCP configuration. To hide the persistent notification, long-press it and turn that kind of notification off in the system; computer access keeps working.
 
 The token is stored encrypted on the phone, the same way as provider API keys. Turning the switch off closes the port (if USB mode is still on, only the listener on the phone itself stays). If the default port 8765 is taken by another service on the phone, the page says "Couldn’t start: …"; tap "Change port" to pick another (1024–65535); it applies immediately, and `connect` and `adb forward` on the computer follow the port shown on the phone.
 
@@ -123,7 +125,7 @@ curl -s http://192.168.1.23:8765/mcp \
 
 ## Remote access
 
-Remote connection is turned on from the card at the top of Settings › Connect AI, which shows its current state. It uses **Tailscale** (no server) by default; to switch to a **self-hosted gateway**, open "Other ways to connect › Self-hosted gateway" and tap **Use your own server (self-hosted gateway)** (while Tailscale is on, sign out of Tailscale first), and **Use Tailscale instead** switches back before the gateway is paired. Either way the phone authenticates every request: it needs the access token (shared with Wi-Fi access) or a web AI authorization.
+Remote connection is turned on from the card at the top of Settings › Use from other AIs, which shows its current state. It uses **Tailscale** (no server) by default; to switch to a **self-hosted gateway**, open "Other ways to connect › Self-hosted gateway" and tap **Use your own server (self-hosted gateway)** (while Tailscale is on, sign out of Tailscale first), and **Use Tailscale instead** switches back before the gateway is paired. Either way the phone authenticates every request: it needs the access token (shared with Wi-Fi access) or a web AI authorization.
 
 ### Use Tailscale (no server)
 
@@ -131,7 +133,7 @@ Mika runs a Tailscale node on the phone and, with your own free Tailscale accoun
 
 1. On the top card, tap **Sign in to Tailscale**, then **Sign in**, and sign in or sign up to Tailscale in the browser (GitHub, Google and Microsoft accounts work).
 2. When the card says **One step left**, tap **Turn on** and choose **Enable Funnel** on the page that opens (it turns on HTTPS certificates and the Funnel permission together; once only).
-3. The card changes to **Ready · reachable from anywhere** with the MCP address (`https://….ts.net/mcp`) below; tap **Copy**. Connect AIs under "Connect a new AI": claude.ai, Claude Desktop and Today with the first card (URL), see Web AIs below; Manus, Claude Code and Codex with the second card (message it in the chat), whose text includes the phone's public address once remote connection is ready; WorkBuddy and Doubao with the third (header or config).
+3. The card changes to **Ready · reachable from anywhere** with the MCP address (`https://….ts.net/mcp`) below; tap **Copy**. Connect AIs under "Connect a new AI": AIs that take a header or config use "Enter the address and token"; claude.ai, Claude Desktop and Today use "Just the URL, then a code on its sign-in page", see Web AIs below; Manus, Claude Code and Codex can also use "Send it a message to connect itself", whose text includes the phone's public address once remote connection is ready.
 
 Traffic is decrypted only on the phone; Tailscale's relays cannot read it. Before the first ready state the phone obtains a certificate, which takes about half a minute. The address is public (certificate logs list it) and gets scanned; requests without a token or authorization are refused. Tap the ready card to open the **Remote connection** page; **Sign out of Tailscale** there removes the phone from your tailnet, turns remote connection off and revokes web AI authorizations. Only arm64 phones include this; other phones offer the self-hosted gateway only.
 
@@ -143,11 +145,11 @@ For public remote access you can also deploy the optional self-hosted gateway. I
 
 These AIs run on someone else's servers, cannot take a custom header and only support sign-in authorization (OAuth). Once remote access is ready (Tailscale shows an address, or the gateway is paired and **Allow remote access** is on):
 
-1. On the phone, open **Settings › Connect AI › Connect a new AI** and copy the URL (`https://….ts.net/mcp` or `https://your-domain/mcp`) on the first card; the authorization code is below it.
+1. On the phone, open **Settings › Use from other AIs › Connect a new AI** and copy the URL (`https://….ts.net/mcp` or `https://your-domain/mcp`) under "Just the URL, then a code on its sign-in page"; the authorization code is below it.
 2. Paste it into the AI's "add connector" screen (the name varies by product) and connect.
 3. The authorization page comes from Mika on the phone, forwarded by Tailscale or the gateway. Check the site you will return to, enter the 6-digit code shown on the phone and choose **Allow**.
 
-The code changes after each use, or on **New code**; five wrong codes in a row lock authorization for a minute. Authorized AIs are listed under **Connected AIs › Authorized**, with **Remove** for each and **Revoke all**; unpairing the gateway or signing out of Tailscale revokes them too. Their tokens carry the same access as the **Access token** (the same conversations, and the same "Wake and unlock" switch on the phone), but rotate hourly and can be withdrawn one by one. Both the phone and the gateway must run this version or newer; an older gateway still forwards MCP, but web AIs cannot connect.
+The code changes after each use, or on **New code**; five wrong codes in a row lock authorization for a minute. Authorized AIs are listed with the others under **Connected AIs**; tap one to **Remove** it. Unpairing the gateway or signing out of Tailscale revokes them too. Their tokens carry the same access as an access token (the same conversations, and the same "Wake and unlock" switch on the phone), but rotate hourly and can be withdrawn one by one. Both the phone and the gateway must run this version or newer; an older gateway still forwards MCP, but web AIs cannot connect.
 
 ## Tools
 
@@ -183,7 +185,7 @@ Waking and unlocking the phone, phone calls and mini apps are also just things y
 - **Whoever connects is you**: a token holder or an authorized AI can do what you can on the phone and can see and continue conversations you started there, so don't share the token, and only tap Allow on the authorization page for your own AI.
 - **Spending and confirmations stay on the phone**: payments, actions that need your approval and steps handed to you can only be done on the phone; another AI cannot answer them for you.
 - Messages that came through another AI are marked in the conversation ("via Claude").
-- The transport is plain HTTP, so use it only on networks you trust. Don't share the token; if you think it leaked, use "New token".
+- The transport is plain HTTP, so use it only on networks you trust. Don't share the token; if you think it leaked, remove the AI that uses it under "Connected AIs" and copy a fresh one for it.
 
 ## When it doesn't work
 

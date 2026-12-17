@@ -88,7 +88,7 @@ AI 电话能力在 `core/calls/`(§19([calls.md](calls.md)))。
   助手起来后就不再需要无线调试,但重新启动它(重启手机、Mika 更新、助手没了)要靠无线调试,而安卓原版在 Wi-Fi 断开时、重启后都会把它关掉。
   「自动打开无线调试」:看门狗要起助手、无线调试却关着,且连着 Wi-Fi 时,由 `WirelessDebuggingAutoOn`(`core/device/shell/WirelessDebuggingAutoOn.kt`)把 `adb_wifi_enabled` 写成 1 再照常连接;Wi-Fi 连上时(网络回调)助手不在也会这样做。
   只开不关,不碰 USB 调试和开发者选项。
-  只由 App 自己写(要有修改系统设置的授权,和「重启后自动恢复」共用,两项都关掉才收回;要起助手时没有别的连接可用),没授权或用户关掉这一项就不写,界面照旧给手动打开的办法。
+  只由 App 自己写(要有修改系统设置的授权,和「重启后自动恢复」共用,两项都关掉才收回;要起助手时没有别的连接可用),没授权、用户关掉这一项、或这台手机没有无线调试(见 `WirelessDebuggingAvailability`)就不写,界面照旧给手动打开的办法。
   原版在不允许的 Wi-Fi 上会马上把开关拨回 0 并弹框问用户:写完 3 秒内读到拨回就停下,状态报「这个 Wi-Fi 还没允许无线调试」(`BuiltinShellFailure.WifiNotAllowed`),请用户亲手打开一次并勾选「始终允许」,直到换了 Wi-Fi、用户亲手打开、点了重试或助手起来了才再写,不会反复弹框;写入被拒、或连着写了 3 次助手都没起来也停下;两次写之间按 10 秒起翻倍的间隔拉开。
 - **Root 启动与 Root 命令**:手机本来就有 `su` 时,设置 › 高级才显示独立 Root 页(`app/settings/ui/RootSection.kt`),能力检测只看通用 `su` 路径,不执行授权请求、不识别具体 root 实现。
   助手启动没有可见开关:用户首次亲手点授权后,`RootControl` 才请求 `su 2000`,并持久化明确的 shell UID 授权结果;`RootStart.of` 在没有历史答复时始终为 Off,所以打开 App、看门狗重启或能力刷新都不会突然弹授权。
@@ -110,10 +110,10 @@ AI 电话能力在 `core/calls/`(§19([calls.md](calls.md)))。
   助手起来后,若本机端口开着,Mika 趁用户在手机旁让这个端口认下自己的钥匙(`BuiltinShellEngine.askLocalPort`,系统弹「允许 USB 调试」);认下后重新启动方式是 `HelperRestart.LocalPort`:到下次重启前,助手停了、Mika 更新了,Mika 都经 `127.0.0.1:5555` 自己再起助手,不用电脑和配对;端口不再认 Mika 的钥匙时清掉这个记录。
   手机重启后端口关了,这样起的助手也没了;没配对过时 Mika 自己起不来,新进程先等一会儿(还活着的助手会自己来交接),等不到就报 `BuiltinShellFailure.UsbHelperStopped`(「手机助手已停止」:再在电脑上跑一次命令,或配对无线调试让它自动恢复),开机自动恢复也不去动无线调试;解除配对把这个记录一并清掉。
   系统里没有无线调试时,开发者选项和 USB 调试做完,引导页整屏就是「用电脑启动一次」(命令、复制、等电脑运行)。有无线调试的手机平时不给这条路,只在需要时(`SetupView.usbFallback`,由 `PhoneSetupFlow` 算)在手动清单的当前这一步里放一张卡片「这台手机打不开无线调试?改用电脑启动」,是一句说明、命令和复制按钮。
-  需要的情况:系统里没有 `adb_wifi_enabled` 这项设置(`SetupInputs.wirelessMissing`;原版安卓 11 起开机时总会把它写成 0 或 1,开着关着都读得到,读不到说明系统没带无线调试,读出错不下结论);用户在无线调试一步点了「找不到无线调试?」(这一步平时唯一的一行提示);配对窗口一直找不到、连不上、电脑起的助手停了,或用户说开了无线调试、助手却读到关着;停在无线调试一步、配对一步(还没找到配对窗口)或自动连接(`PhoneSetupFlow.stallPoint`)45 秒没有进展(`SetupInputs.stalledMs`,换了地方从头算)。
+  需要的情况:系统里没有无线调试(`SetupInputs.wirelessMissing`;原版安卓 11 起开机时总会把 `adb_wifi_enabled` 写成 0 或 1,开着关着都读得到,读不到说明系统没带无线调试,读出错不下结论;华为 EMUI/HarmonyOS 保留这个键却把入口和网络确认框一起删掉,关着时也按没有算,见 `WirelessDebuggingAvailability`);用户在无线调试一步点了「找不到无线调试?」(这一步平时唯一的一行提示);配对窗口一直找不到、连不上、电脑起的助手停了,或用户说开了无线调试、助手却读到关着;停在无线调试一步、配对一步(还没找到配对窗口)或自动连接(`PhoneSetupFlow.stallPoint`)45 秒没有进展(`SetupInputs.stalledMs`,换了地方从头算)。
   前两项要走到无线调试一步才给(电脑启动也要先做完开发者选项和 USB 调试)。
   卡片出现过就留着(记进 `SetupInputs.usbAsked`),到成功为止。
-  不拿「写了 1 又被拨回 0」当信号:原版在没被允许的 Wi-Fi 上也会这样(会弹框问用户),正常手机上会误报;无线调试页面也没有单独的公开跳转入口能拿来判断。
+  不拿「写了 1 又被拨回 0」当信号:原版在没被允许的 Wi-Fi 上也会这样(会弹框问用户),正常手机上会误报;华为这类把入口裁掉的机型按厂商判断(`DeveloperSettings.wirelessDebuggingMissing`),不看写入结果;无线调试页面也没有单独的公开跳转入口能拿来判断。
 - **Mika 被杀后由助手拉起来**:系统或清理工具结束 Mika 的进程(强行停止时系统还会把 Mika 的无障碍服务从 `enabled_accessibility_services` 里拿掉),悬浮胶囊跟着没了。
   内置助手不跟着死:它从交接时拿到的 Mika 令牌的死亡通知得知(`HelperProcess.onAppDied`),先等 `HelperRestorePolicy.GRACE_MS`(8 秒),这段时间里 Mika 自己回来(uid 重要性监听报它起来、重新交接)就不动手;没回来,就按 Mika 最后交来的心愿(`RestoreWish`,经 `IMikaShell.setRestoreWish`)决定:胶囊设成一直显示、或者死时有任务在跑才拉,否则(比如用户亲手强行停止、胶囊只在任务时显示)让它停着。
   拉的时候先把 Mika 的无障碍服务追加回列表、打开 `accessibility_enabled`(`RestoreCommands.accessibility`,别的服务一个不动;只在用户没在 Mika 里关掉「替我打开无障碍」、并且 Mika 活着时列表里确实有它时才写,用户趁 Mika 活着在系统设置里关掉的不替他打开——列表里没了要过 3 秒才算数,免得强行停止那一下把心愿改掉),再照常重新交接:拿 Mika 交接用的 provider 时系统把它的进程起来(shell 能拿任意 App 的 provider,`content` 命令用的就是这条路;provider 不受后台启动服务的限制,也不显示界面),`MikaApp.onCreate` 照常跑,胶囊、看门狗、无障碍自动打开都跟着起来。
@@ -123,7 +123,7 @@ AI 电话能力在 `core/calls/`(§19([calls.md](calls.md)))。
   配过对时 Mika 一启动看门狗就起助手(`BuiltinShellEngine.start`:没人来交接就在 3 秒后经已配对的连接起一个,不必等任务要用),这样它才在场;没配对就不去连。
   有的系统会另外关掉后台的 App,设置 › 悬浮胶囊下面一句话请用户在系统设置里允许 Mika 后台运行、自启动。
 - **读与操作**:无障碍服务(`app/a11y/MikaAccessibilityService.kt` → `app/cap/phone/a11y/ScreenAccessibility.kt`)按屏读控件树、在指定屏上做手势。
-  每次读屏先按控件树判它够不够用(`core/screen/uistate/TreeQuality.kt`):有名字的元素够多、控件大多有名字、App 窗口里没有一大块一个字也没有的区域,才算明显够用,不识别文字;拿不准时用随 APK 自带的文字识别(`app/cap/phone/a11y/PhoneOcr.kt`)读一次,树里没有的字补出三行以上就算缺了一块(partial);树缺了一块或读不到(unusable)时一定识别文字(看不到图的主模型、回答来源和核查、`phone_collect` 都靠它);防截屏页面不识别。
+  每次读屏先按控件树判它够不够用(`core/screen/uistate/TreeQuality.kt`):有名字的元素够多、控件大多有名字、App 窗口里没有一大块一个字也没有的区域,才算明显够用,不识别文字;拿不准时用随 APK 自带的文字识别(`app/cap/phone/a11y/PhoneOcr.kt`:ML Kit 的中文和拉丁文两套,界面语言是维吾尔语时再加一套认阿拉伯维文的 Tesseract `ArabicScriptOcr`)读一次,树里没有的字补出三行以上就算缺了一块(partial);树缺了一块或读不到(unusable)时一定识别文字(看不到图的主模型、回答来源和核查、`phone_collect` 都靠它);防截屏页面不识别。
   补上的字(`core/screen/uistate/VisibleText.kt`)先去掉认错的行(置信度低、全是符号、以中文为主的屏上零碎的西文数字串),每行带 0–999 的位置和点击中心;树不够用时读屏结果写上 `treeQuality` 和一句提示:按屏上文字的中心点,没有字的控件(图标、图片、输入框)用看图定位,要往框里打字就给输入它的点或在 element 里说是哪个框,看整屏描述只在看不懂是什么页面时用(它慢好几倍,不拿来找一个控件)。
   主模型能看图、读不清时(「先读元素,必要时看图」已转正)还附上画面。
   识别文字前先等画面停稳(自绘界面几乎不发无障碍事件,事件安静了画面可能还在过渡),认的过程中换了整页就按新的一页再认一次,局部在动(动图头像、光标)照用(`app/cap/phone/a11y/StillFrameRead.kt`);树在读的过程中变了也照样识别。

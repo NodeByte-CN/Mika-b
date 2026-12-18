@@ -136,7 +136,7 @@
     <string name="calls_closing_line">Waqitmu bir yerge bardi, bügünche mushunchilik bolsun. Xeyr xosh.</string>
     <string name="calls_audio_probe_ready">Ün yoli ijra shertini hazirlidi</string>
     <string name="calls_audio_probe_unavailable">Ichki yardemchi tëlëfon ünini tekshürelmeydu</string>
-    <string name="calls_audio_needs_shell">Tëlëfon üni shell salahiyiti bilen ijra bolushi kërek, lëkin ichki yardemchi root salahiyiti bilen ijra boluwatidu. Shizuku da root bilen emes, simsiz sazlash bilen qozghiting; yaki Mukada «Shell yollishi» ni «simsiz sazlash» qa özgerting.</string>
+    <string name="calls_audio_needs_shell">Tëlëfon üni shell salahiyiti bilen ijra bolushi kërek, lëkin ichki yardemchi root salahiyiti bilen ijra boluwatidu. Shizuku da root bilen emes, simsiz sazlash bilen qozghiting; yaki Mukada «Ulinish usuli» ni «simsiz sazlash» qa özgerting.</string>
     <string name="calls_history_summary_updated">Qisqiche mezmun yëngilandi</string>
     <string name="calls_voice_briefing_left_foreground">Aldi supidin ayrildi, nomur bësilmidi</string>
     <string name="calls_voice_briefing_greeting">Bu tëlëfonda qilidighan ishni tapshurung, anglawatimen.</string>

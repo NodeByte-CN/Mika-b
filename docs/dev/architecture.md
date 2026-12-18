@@ -449,7 +449,7 @@ REST 和长连接都经 `NetProxy`。
 - **进程中途被杀**:提醒重新送达(按编号去重);那次还没登记(账本里只剩派发前的交接记录)或只是排着队、一次都没开始执行的任务不当成结果不明,也不提示用户去核实,按原来的时段重新派发,当它还在排队(进程重启和任务服务销毁两条路一样,都由 `RunStore.interruptUnfinished` 统一留下这种运行;派不出去时按「未能启动」交代,窗口记 Failed,不留在进行中);其他已认领的窗口标为结果不明,在原对话里说明并通知「Mika 不会自动重复操作」。
 - **定时任务页**(`app/task/ui/PlansScreen.kt`):不分段,两张卡:开着的(含正在跑的)在上,关着的和跑完没成功的一次性任务在下(分法见 `planSection`),拨开关只在原地变、不跳走。每条三行:做什么;什么时候(`planRepeatText`:「每天 08:00」「每 30 分钟」「今天 19:00 · 一次」,时区和手机不同才写);上次结果(今天、明天直接写;跳过的分「还没到条件」「条件未变化」「冷却期内」,那次检查记下了值时一起显示)。不标来源、不另写「下次」。点一行升起操作面板:看对话、执行记录、立即执行、编辑、复制一份、删除；右上角可以直接新建。
   编辑器(`PlanEditorDialog`,草稿 `PlanDraft` 是唯一真源)不用打字:日期、钟点走选择器(`PlanTimePicker.kt`,12/24 小时制跟系统设置,上午/下午的写法和位置跟界面语言,钟点格式由 `PlanTimeFormat.timePattern` 从语言的短时间格式换算),每天/每周可加多个钟点,快捷时间从点下的那一刻算;时间下面一句写什么时候运行(几小时后);条件、运行时段(任意时间 / 自定义,自定义用钟点选择器、跟这条任务的时区;DeepSeek 半价时段不再给新任务选,以前设过的照旧显示和执行)、时区、空闲时再运行、允许直接拨打一个号码收在「更多选项」里,用过其中哪项打开时直接展开;编辑器里没有启用开关,新建和复制出来的都是开着的。时区选择(`PlanTimezonePicker.kt`)按界面语言显示城市名,本地化名字在后台建一次索引,可按城市、编号或偏移(「+8」「GMT+5:30」)搜。
-  熄屏、锁屏时能不能干活是所有任务的事,设置在 设置 › 手机操作 的「熄屏和锁屏时」一组(`ScreenOffSetup.kt`):亮屏和解锁(所有来源共用的一个开关,和锁屏凭据合成一行,开着时凭据状态写在副标题、点这一行存或换;`DeviceAccessSection` 只画行,凭据编辑框开了 `SecureFlagPolicy.SecureOn`);电池、精确闹钟是系统权限,在 设置 › 权限(`PermissionsScreen`,状态读在 `SystemPermissions`)里开,这一组只在电池受限、闹钟没开时出一行提示,点了跳到权限页那一行;安卓 12 以下手机操作用不了,这一组照样显示。
+  熄屏、锁屏时能不能干活是所有任务的事,设置在 设置 › 手机操作 的「熄屏和锁屏时」一组(`ScreenOffSetup.kt`):亮屏和解锁(所有来源共用的一个开关,和锁屏凭据合成一行,开着时凭据状态写在副标题、点这一行存或换;`DeviceAccessSection` 只画行,凭据编辑框开了 `SecureFlagPolicy.SecureOn`);锁屏时在虚拟屏上办(所有来源共用,默认开;开着时 `TaskGate` 的锁屏关不挡手机步骤,任务只在 Mika 的隐藏虚拟屏上读写,不唤醒也不物理解锁);电池、精确闹钟是系统权限,在 设置 › 权限(`PermissionsScreen`,状态读在 `SystemPermissions`)里开,这一组只在电池受限、闹钟没开时出一行提示,点了跳到权限页那一行;安卓 12 以下手机操作用不了,这一组照样显示。
   定时任务页底只在有要处理的项时出一行「熄屏时可能不准时 · N 项要处理」(精确闹钟没开、电池受限、解锁要补凭据或被停用;解锁判断与 `RunPhoneStage` 实际走的分流一致),点了经 `SettingsScreen` 的 `openPage` / `openFocus` 打开手机操作并亮出这一组。
 
 ## 11. 知识与技能
@@ -588,8 +588,8 @@ REST 和长连接都经 `NetProxy`。
   删掉 ChatGPT 服务商时忘掉 client_id(下次重新注册,可以换账号),本机标识留着。
   模型列表是 `GET https://api.openai.com/v1/models`(访问令牌),返回的 `models` 表只留 `visibility` 为 `list` 的、按服务端次序,名字取 `slug`、显示名取 `display_name`,`input_modalities`、`context_window`、`supported_reasoning_levels` 给了就填能力;都经 `ResponsesModel` 调用(`chatGptPlan`)。
   套餐额度的错误:`subscription_sharing_usage_limit_exceeded`(或 HTTP 429)是额度到了上限(`ModelError.ChatGptLimitReached`),`subscription_sharing_user_not_eligible`(或 HTTP 403)是账号不能这样用(`ChatGptNotEligible`),都不重试,任务结局里说清原因和去哪看用量(chatgpt.com/settings/usage);`subscription_sharing_usage_unavailable` 等一时不可用的按 503 稍后重试。
-  界面:添加服务商目录底部「用账号登录」面板里的 ChatGPT 一行,点开的面板里是「用你的 ChatGPT 套餐」和「使用 ChatGPT 继续」按钮(写明 Plus、Pro 可用、Mika 不另收费),第一次登录成功后说明一次用量走 ChatGPT 套餐;服务商详情里是账号(邮箱)、管理用量(打开 chatgpt.com/settings/usage)、退出登录或再登录,没有接口类型、地址和 Key。
-- **用账号登录(xAI、OpenRouter)**(`core/model/oauth/`):和 ChatGPT 并排,在「添加服务商」目录底部「用账号登录」点开的面板里(`settings/ui/models/AccountSignIn.kt`:三行,ChatGPT、xAI / Grok、OpenRouter;已登录的写「已登录」、点进详情,没登录的点开说明面板,点「继续登录」才开始;xAI 有风险提示;xAI、OpenRouter 的「改用 API Key」打开这一家自己的填 Key 页)。
+  界面:添加服务商目录里筛选下面那一行「用账号登录」面板里的 ChatGPT 一行,点开的面板里是「用你的 ChatGPT 套餐」和「使用 ChatGPT 继续」按钮(写明 Plus、Pro 可用、Mika 不另收费),第一次登录成功后说明一次用量走 ChatGPT 套餐;服务商详情里是账号(邮箱)、管理用量(打开 chatgpt.com/settings/usage)、退出登录或再登录,没有接口类型、地址和 Key。
+- **用账号登录(xAI、OpenRouter)**(`core/model/oauth/`):和 ChatGPT 并排,在「添加服务商」目录里筛选下面那一行点「用账号登录」打开的面板里(`settings/ui/models/AccountSignIn.kt`:三行,ChatGPT、xAI / Grok、OpenRouter;已登录的写「已登录」、点进详情,没登录的点开说明面板,点「继续登录」才开始;xAI 有风险提示;xAI、OpenRouter 的「改用 API Key」打开这一家自己的填 Key 页)。
   登录都跑在 `ChatGptSignIns` 里(`SignInTarget` 认是哪一家,前台通知用账号登录的那两句),成功后列模型、存下、还没有主模型时选一个,再打开这一家的详情(`ModelSetupUi.signedInProvider`);详情(`ModelsScreen.kt`)是账号、状态、设为主模型、打开对方的账号页、退出或再登录,退出只清本机。
   失败的类别和错误代码记进诊断信息。
   本机回调 `LoopbackCallback` 和 `Pkce` 在 `core/model/oauth/`,ChatGPT 和 OpenRouter 共用;`SignInBrowser` 打开浏览器、回到 Mika、给回调后的结果页。

@@ -368,9 +368,9 @@ AI 电话能力在 `core/calls/`(§19([calls.md](calls.md)))。
 `video_generate`(用户在「模型 › 视频模型」里选了服务商和模型并打开才提供,每任务默认至多 1 个)提交异步任务、轮询、把结果边下边写进 `cache/video-gen/` 再写进 `/workspace/out/video/`,生成的视频随这一轮存进对话、画成卡片。进度(已提交、排队、生成中)按用户语言显示在任务卡片上。首帧图过大时先缩到长边 2048 的 JPEG 再发。
 
 视频生成是服务商声明出来的一项能力,不是每家都有。
-`core/model/VideoBackend.kt` 里一个 `VideoBackend` 声明一种协议:`serves(baseUrl)` 认哪些服务商地址(只认官方文档写明的地址,中转、自定义地址不认),`capabilities(model)` 给每个模型能做什么(时长范围、宽高比、清晰度、能否带首帧、带首帧时比例是否跟图走、能否要声音;认不出的模型给各模型都支持的那部分),`create(VideoEndpoint)` 建 `VideoModel` 适配器;`VideoBackends.all` 是登记表,现有两家:火山方舟 Seedance(声明在 `ArkSeedance.kt`、适配器在 `ArkSeedanceModel.kt`)和 OpenAI 的 `/videos`(Sora 2;声明和适配器都在 `OpenAiVideos.kt`,只认官方的 `api.openai.com`),每家的细节只在它自己的文件里。
+`core/model/VideoBackend.kt` 里一个 `VideoBackend` 声明一种协议:`serves(baseUrl)` 认哪些服务商地址(只认官方文档写明的地址,中转、自定义地址不认),`capabilities(model)` 给每个模型能做什么(时长范围、宽高比、清晰度、能否带首帧、带首帧时比例是否跟图走、能否要声音;认不出的模型给各模型都支持的那部分),`create(VideoEndpoint)` 建 `VideoModel` 适配器;`VideoBackends.all` 是登记表,现有七家:火山方舟 Seedance(声明在 `ArkSeedance.kt`、适配器在 `ArkSeedanceModel.kt`)、OpenAI 的 `/videos`(Sora 2;声明和适配器都在 `OpenAiVideos.kt`,只认官方的 `api.openai.com`),以及百炼万相、MiniMax 海螺、智谱、硅基流动、可灵五家(声明和适配器都在 `VendorVideos.kt`,提交、轮询、下载共用 `AsyncVideoModel`),每家的细节只在它自己的文件里。
 App 侧 `settings/VideoSelection.kt` 的 `VideoProviders` 按登记表筛服务商、核对存着的选择:设置页只列能生成视频的服务商,时长、宽高比、清晰度的选项来自所填模型的能力;存着的选择(`VideoChoice`:服务商、模型、协议 ID)在服务商被删、或地址改得不再说那种协议时为 `Stale`,不清掉(地址改回来还能用),设置页说明原因,`ProviderStore.videoModel` 不建模型,任务里也就没有这个工具,请求不会发到不说这种协议的地址。
-再接一家只要写一个适配器加一个声明、登记进 `VideoBackends.all`,工具、`AndroidVideoGenerationPort`、`TaskRun` 都不用改(服务商须先过「只接主流、可信的」审查)。服务商配了密钥池时,把 `VideoEndpoint` 的 `nextKey` / `keyLedger` 交给适配器,提交那一步走 `withKeyRotationOnFailure`(被上游拒绝就记账、换下一把,成功时把这把记回可用;两家都这么接),之后的查询、下载、取消固定用提交那把。
+再接一家只要写一个适配器加一个声明、登记进 `VideoBackends.all`,工具、`AndroidVideoGenerationPort`、`TaskRun` 都不用改(服务商须先过「只接主流、可信的」审查)。服务商配了密钥池时,把 `VideoEndpoint` 的 `nextKey` / `keyLedger` 交给适配器,提交那一步走 `withKeyRotationOnFailure`(被上游拒绝就记账、换下一把,成功时把这把记回可用;各家都这么接),之后的查询、下载、取消固定用提交那把。
 
 计费安全:提交请求不自动重发(关掉 OkHttp 的连接失败重试),请求发出后连接断了报 `VideoModelError.Unconfirmed`(不知道建没建成);轮询有总时限(默认 30 分钟),偶发的网络 / 5xx / 限流容忍几次,不因一次抖动丢下已在计费的任务;提交时带服务商允许的最短过期时间(方舟 `execution_expires_after` 为 1 小时),本地放弃的任务不会排很久之后才跑。
 提交之后因取消、本地超时或出错不再等时,尽力发一次取消(方舟 DELETE:只有排队中的能取消、不再计费;生成中的取消不了,会跑完并计费)。
@@ -444,13 +444,13 @@ The MCP client passes each connected server's `instructions` to the model as bou
 
 **App 一侧**:
 
-- 自托管远程方式:`RelaySettings`(`settings/RelaySettings.kt`)整份加密原子保存配对及开关,独立 Keystore 密钥;状态流只含非秘密字段。`McpRuntime` 将这一路与原有监听独立管理,远程开着时沿用 `McpService` 前台服务。通知的关闭动作同时关闭远程访问。配对本身不启用访问,关闭后保留配对,解除配对先关闭再到网关撤销。`RelaySection.kt` 是「其他连接方式 › 自建网关」页(Tailscale 的步骤和「远程连接」页在 `mcp/ui/ConnectAiPages.kt`),使用现有组件和各语言资源,不显示保存的令牌。
+- 自托管远程方式:`RelaySettings`(`settings/RelaySettings.kt`)整份加密原子保存配对及开关,独立 Keystore 密钥;状态流只含非秘密字段。`McpRuntime` 将这一路与原有监听独立管理,远程开着时沿用 `McpService` 前台服务。常驻通知只写一句「Mika 正在运行」,不带端口、远程访问说明,也没有关闭动作;要关在设置页里关。配对本身不启用访问,关闭后保留配对,解除配对先关闭再到网关撤销。`RelaySection.kt` 是「其他连接方式 › 自建网关」页(Tailscale 的步骤和「远程连接」页在 `mcp/ui/ConnectAiPages.kt`),使用现有组件和各语言资源,不显示保存的令牌。
 
 - 局域网那种:开关、端口存在 `files/settings/mcp.json`,访问令牌(32 字节随机数)和服务商的 Key 一样经 `KeyCipher` 加密存在 `mcp-token.bin`(`settings/McpSettings.kt`),默认关。
 - USB 那种(`settings/McpUsbSettings.kt`):另一个开关、另一个令牌,存在 `files/settings/mcp-usb.json`(连同打开时的开机编号 `Settings.Global.BOOT_COUNT`)。打开时生成令牌,已开着再打开沿用;监听起来后把连接信息写到外部文件目录的 `mcp-usb.json`(安卓 11 起别的 App 读不到,shell 读得到;令牌本来就要明文交给电脑,所以私有目录里也存明文);没开起来就删掉。关掉时忘掉令牌(下次换新的)、删掉两个文件。不跨重启:开机编号变了就按关着算,顺手清掉上次的文件。
 - 任务归属(`RemoteOwnership`):按令牌位认,不按令牌值——网络令牌位(局域网、私有组网、远程网关共用的那个令牌)记 `network`,USB 记 `usb`。换令牌(局域网手动换、USB 每次开机换)只撤销旧令牌的访问,原来的任务、附件上传、结果文件和导出照样归这个令牌位。旧版按令牌摘要记的归属,由 `McpSettings` / `McpUsbSettings` 启动时把当前令牌的摘要交给 `RemoteTaskHub.migrateOwner` 迁过来。
 - `McpModes`(`app/mcp/McpModes.kt`):两个开关怎么合起来。端口只开一个:局域网开着绑所有网卡(回环在内,USB 照样能连),只有 USB 开着只绑回环,都关就不听;服务收到的动作 `USB_ON` / `USB_OFF` / `TURN_OFF`(通知上的「关闭」,两种都关)改哪个开关。
-- `McpRuntime`(`app/mcp/McpRuntime.kt`)整个进程一份:有一种开着就起 `McpService`(`app/mcp/McpService.kt`,specialUse 前台服务,常驻一条低优先级通知,上面能直接关掉),服务在才监听;服务每次收到启动都 `sync` 一遍:监听方式变了(局域网开了、关了)就换一个监听,USB 开着就写连接信息;都关了就停服务、关端口。App 启动时写一次 「connect-computer.sh」。
+- `McpRuntime`(`app/mcp/McpRuntime.kt`)整个进程一份:有一种开着就起 `McpService`(`app/mcp/McpService.kt`,specialUse 前台服务,常驻一条低优先级通知,只写「Mika 正在运行」),服务在才监听;服务每次收到启动都 `sync` 一遍:监听方式变了(局域网开了、关了)就换一个监听,USB 开着就写连接信息;都关了就停服务、关端口。App 启动时写一次 「connect-computer.sh」。
 - `McpService` 对外开放、要求调用方持有 `INTERACT_ACROSS_USERS_FULL`:shell 有,普通 App 拿不到、adb 也授不了(和助手交接的 provider 用的同一道门),所以 `adb shell am start-foreground-service -n <包名>/.mcp.McpService -a com.wangzan101.mika.mcp.USB_ON` 只有电脑经 USB 调试才发得出。
   用前台服务而不用广播:安卓 12 起后台 App 一般不能自己开前台服务,而 shell 发起的前台服务启动按系统 uid 一类放行;进前台被拒时服务退出,不崩。
   清单测试(`ManifestProvidersTest`)守着这道权限。
@@ -489,7 +489,7 @@ HTTP 认证之后由 `DeviceTools` 调 `core/device/DeviceAccess.kt`:主屏状�
 `DeviceAccessSettings` 用独立 Keystore 密钥加密原子写整个配置,仅缓存非秘密状态。
 输入前持久化失败占位,只有系统已解锁才清掉;失败/中断后必须本机重新保存凭据。例外:输入失败后助手报告按键被系统以缺权限拒绝(`KeyInjection.DENIED`,一个键都没进锁屏;有的系统关着开发者选项里的调试安全开关时会这样),凭据没被试过,撤掉这次的占位、返回 `key_inject_denied`,给用户的文案按厂商点名要开的开关(`ShellGrantHints`)。
 Android 适配只在主屏 SystemUI 的唯一、类型匹配密码框上输入,不处理 SIM PIN 或无法辨认的厂商页;输入框没声明输入类型时,同一窗口里 0–9 数字键齐全就按 PIN 页认,否则按密码页;输入框拿不到焦点时先请求聚焦、再点一下,都不行但它所在的 SystemUI 窗口是输入焦点窗口也算可以输入;凭据按键经 `ShellService.injectTo` 定向注入,只投给 SystemUI 拥有的焦点窗口(安卓 13 起的 `injectInputEvent(event, mode, targetUid)`),锁屏上方另有窗口或已解锁回到 App 时系统拒绝,按键不会落到别处,修饰键也只在发过按键后向 SystemUI 释放;安卓 13 以前不输入凭据(`unsupported_keyguard`)。
-`TaskGate` 的锁屏关只挡手机步骤:网页(私有虚拟屏)、沙箱步骤熄屏锁屏时照常开始和继续,不去解锁;手机步骤只在系统实际亮屏解锁后继续,自动解锁返回后仍锁屏则用对应来源的文案结束任务(已做过步骤的本机授权任务改为提醒用户手动解锁后继续)。
+`TaskGate` 的锁屏关只挡手机步骤:网页(私有虚拟屏)、沙箱步骤熄屏锁屏时照常开始和继续,不去解锁;开了「锁屏时在虚拟屏上办」(设置 › 手机操作 的「熄屏和锁屏时」一组,`DeviceAccessSettings` 的 virtualDisplayWhileLocked,默认开、所有来源共用)时这一关整个跳过:手机步骤不唤醒也不解锁,只在 Mika 的隐藏虚拟屏上照常读写;开关关着时手机步骤只在系统实际亮屏解锁后继续,自动解锁返回后仍锁屏则用对应来源的文案结束任务(已做过步骤的本机授权任务改为提醒用户手动解锁后继续)。
 这次流程刚唤醒屏幕时 `dismiss` 在同一个有界等待(`waitMs`)里重试、每次前复核授权;解锁前等无障碍服务和接手机时共用 `AccessibilityRepair.awaitService`。
 设置 UI 是电脑连接页的分组卡片,使用已有行/输入/按钮组件及中英文资源,凭据不进可恢复 UI 状态、编辑时禁止截图。
 此功能不改变任务来源和付款策略。

@@ -136,7 +136,7 @@
     <string name="calls_closing_line">ۋاقىتمۇ بىر يەرگە باردى، بۈگۈنچە مۇشۇنچىلىك بولسۇن. خەير خوش.</string>
     <string name="calls_audio_probe_ready">ئۈن يولى ئىجرا شەرتىنى ھازىرلىدى</string>
     <string name="calls_audio_probe_unavailable">ئىچكى ياردەمچى تېلېفون ئۈنىنى تەكشۈرەلمەيدۇ</string>
-    <string name="calls_audio_needs_shell">تېلېفون ئۈنى shell سالاھىيىتى بىلەن ئىجرا بولۇشى كېرەك، لېكىن ئىچكى ياردەمچى root سالاھىيىتى بىلەن ئىجرا بولۇۋاتىدۇ. Shizuku دا root بىلەن ئەمەس، سىمسىز سازلاش بىلەن قوزغىتىڭ؛ ياكى مۇكادا «Shell يوللىشى» نى «سىمسىز سازلاش» قا ئۆزگەرتىڭ.</string>
+    <string name="calls_audio_needs_shell">تېلېفون ئۈنى shell سالاھىيىتى بىلەن ئىجرا بولۇشى كېرەك، لېكىن ئىچكى ياردەمچى root سالاھىيىتى بىلەن ئىجرا بولۇۋاتىدۇ. Shizuku دا root بىلەن ئەمەس، سىمسىز سازلاش بىلەن قوزغىتىڭ؛ ياكى مۇكادا «ئۇلىنىش ئۇسۇلى» نى «سىمسىز سازلاش» قا ئۆزگەرتىڭ.</string>
     <string name="calls_history_summary_updated">قىسقىچە مەزمۇن يېڭىلاندى</string>
     <string name="calls_voice_briefing_left_foreground">ئالدى سۇپىدىن ئايرىلدى، نومۇر بېسىلمىدى</string>
     <string name="calls_voice_briefing_greeting">بۇ تېلېفوندا قىلىدىغان ئىشنى تاپشۇرۇڭ، ئاڭلاۋاتىمەن.</string>

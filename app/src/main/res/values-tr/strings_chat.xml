@@ -235,6 +235,8 @@
     <string name="chat_retry_failed">%1$s: kopyalanamadı</string>
     <string name="chat_select_hint">Metni seçmek için basılı tutun</string>
     <string name="chat_quote_remove">Alıntıyı kaldır</string>
+    <string name="chat_quote_note_hint">Not ekle</string>
+    <string name="chat_quote_select">Alıntıla ve not ekle</string>
     <string name="chat_quoting_mika">Mika alıntılanıyor: %1$s</string>
     <string name="chat_quoting_you">Siz alıntılanıyorsunuz: %1$s</string>
     <string name="chat_edit_message">Mesajı düzenle</string>
@@ -245,7 +247,7 @@
     <string name="pip_back">Sanal ekranda geri</string>
     <string name="pip_reopen">Ekranı göster</string>
     <string name="pip_closed_needs_you">Size ihtiyaç duyuyor</string>
-    <string name="pip_closed_hint">Bu görev için kapatıldı. Sağ alttaki \“Ekranı göster\”e dokunun veya yan menüden \“Arka plan ekranları\”nı açın.</string>
+    <string name="pip_closed_hint">Bu görev için kapatıldı. Sağ alttaki \“Ekranı göster\”e dokunun.</string>
     <string name="chat_conversation_tokens">Bu sohbet: %1$s</string>
     <string name="chat_conversation_tokens_partial">Bu sohbet: en az %1$s</string>
     <string name="chat_current_model">Güncel model</string>

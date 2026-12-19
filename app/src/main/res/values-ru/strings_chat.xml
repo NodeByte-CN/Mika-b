@@ -257,6 +257,8 @@
     <string name="chat_retry_failed">%1$s: не удалось скопировать</string>
     <string name="chat_select_hint">Нажмите на текст и удерживайте, чтобы выделить его</string>
     <string name="chat_quote_remove">Убрать цитату</string>
+    <string name="chat_quote_note_hint">Добавьте примечание</string>
+    <string name="chat_quote_select">Цитировать и отметить</string>
     <string name="chat_quoting_mika">Цитата Mika: %1$s</string>
     <string name="chat_quoting_you">Ваша цитата: %1$s</string>
     <string name="chat_edit_message">Изменить сообщение</string>
@@ -267,7 +269,7 @@
     <string name="pip_back">Назад на виртуальном экране</string>
     <string name="pip_reopen">Показать экран</string>
     <string name="pip_closed_needs_you">Нужны вы</string>
-    <string name="pip_closed_hint">Закрыто для этой задачи. Нажмите «Показать экран» справа внизу или откройте «Фоновые экраны» в боковом меню.</string>
+    <string name="pip_closed_hint">Закрыто для этой задачи. Нажмите «Показать экран» справа внизу, чтобы открыть снова.</string>
     <string name="chat_conversation_tokens">Этот чат: %1$s</string>
     <string name="chat_conversation_tokens_partial">Этот чат: не меньше %1$s</string>
     <string name="chat_current_model">Текущая модель</string>

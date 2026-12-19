@@ -235,6 +235,8 @@
     <string name="chat_retry_failed">%1$s: could not copy</string>
     <string name="chat_select_hint">Press and hold the text to select it</string>
     <string name="chat_quote_remove">Remove quote</string>
+    <string name="chat_quote_note_hint">Add a note</string>
+    <string name="chat_quote_select">Quote &amp; annotate</string>
     <string name="chat_quoting_mika">Quoting Mika: %1$s</string>
     <string name="chat_quoting_you">Quoting you: %1$s</string>
     <string name="chat_edit_message">Edit message</string>
@@ -245,7 +247,7 @@
     <string name="pip_back">Back on the virtual screen</string>
     <string name="pip_reopen">Show screen</string>
     <string name="pip_closed_needs_you">Needs you</string>
-    <string name="pip_closed_hint">Closed for this task. Tap “Show screen” at the bottom right, or open “Background screens” in the side menu.</string>
+    <string name="pip_closed_hint">Closed for this task. Tap “Show screen” at the bottom right to see it again.</string>
     <string name="chat_conversation_tokens">This chat: %1$s</string>
     <string name="chat_conversation_tokens_partial">This chat: at least %1$s</string>
     <string name="chat_current_model">Current model</string>

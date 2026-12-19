@@ -197,6 +197,8 @@
     <string name="chat_branch_attachments_readd">پیوست‌های موردنظر را دوباره اضافه کنید</string>
     <string name="chat_select_hint">برای انتخاب، متن را لمس کنید و نگه دارید</string>
     <string name="chat_quote_remove">حذف نقل‌قول</string>
+    <string name="chat_quote_note_hint">یادداشت بنویسید</string>
+    <string name="chat_quote_select">نقل‌قول و یادداشت</string>
     <string name="chat_quoting_mika">نقل‌قول از میکا: %1$s</string>
     <string name="chat_quoting_you">نقل‌قول از شما: %1$s</string>
     <string name="chat_edit_message">ویرایش پیام</string>
@@ -207,7 +209,7 @@
     <string name="pip_back">بازگشت در صفحهٔ مجازی</string>
     <string name="pip_reopen">نمایش صفحه</string>
     <string name="pip_closed_needs_you">به توجه شما نیاز دارد</string>
-    <string name="pip_closed_hint">نمای این کار بسته شد. روی «نمایش صفحه» در پایین سمت راست بزنید، یا «صفحه‌های پس‌زمینه» را در منوی کناری باز کنید.</string>
+    <string name="pip_closed_hint">نمای این کار بسته شد. روی «نمایش صفحه» در پایین سمت راست بزنید تا دوباره نشان داده شود.</string>
     <string name="chat_conversation_tokens">این گفتگو: %1$s</string>
     <string name="chat_conversation_tokens_partial">این گفتگو: حداقل %1$s</string>
     <string name="chat_current_model">مدل فعلی</string>

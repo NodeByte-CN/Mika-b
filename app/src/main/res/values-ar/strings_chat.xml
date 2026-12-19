@@ -283,6 +283,8 @@
     <string name="chat_usage_view_details">عرض استخدام الرموز</string>
     <string name="chat_select_hint">اضغط مطولًا على النص لتحديده</string>
     <string name="chat_quote_remove">إزالة الاقتباس</string>
+    <string name="chat_quote_note_hint">أضف ملاحظة</string>
+    <string name="chat_quote_select">اقتباس وتعليق</string>
     <string name="chat_quoting_mika">اقتباس من Mika: %1$s</string>
     <string name="chat_quoting_you">اقتباس منك: %1$s</string>
     <string name="chat_edit_message">تعديل الرسالة</string>
@@ -293,7 +295,7 @@
     <string name="pip_back">الرجوع على الشاشة الافتراضية</string>
     <string name="pip_reopen">عرض الشاشة</string>
     <string name="pip_closed_needs_you">تتطلب تدخّلك</string>
-    <string name="pip_closed_hint">أُغلقت لهذه المهمة. انقر على «عرض الشاشة» أسفل اليمين، أو افتح «الشاشات في الخلفية» من القائمة الجانبية.</string>
+    <string name="pip_closed_hint">أُغلقت لهذه المهمة. انقر على «عرض الشاشة» أسفل اليمين لرؤيتها مجددًا.</string>
     <string name="chat_task_cost_estimate">حوالي %1$s</string>
     <string name="chat_task_cost_partial">%1$s (جزئيًا)</string>
     <string name="follow_up_steer">توجيه</string>

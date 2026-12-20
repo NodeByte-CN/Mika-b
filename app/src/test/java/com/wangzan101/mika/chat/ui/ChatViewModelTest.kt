@@ -2964,6 +2964,14 @@ class ChatViewModelTest {
         assertEquals("start:再快一点", calls.last())
     }
 
+    // 批注框每敲一个字都回写一次:输入时原样存,不然受控的输入框会把刚敲的空格当场删掉(拼进消息时才去首尾空白)
+    @Test fun quoteNoteKeepsWhatWasTypedWhileTyping() = runTest {
+        val vm = vm()
+        vm.quote(QuoteMessage.From.Mika, "明天有小雨")
+        vm.updateNote(0, "what ")
+        assertEquals("what ", vm.ui.value.quote?.items?.single()?.note)
+    }
+
     // 引用只属于屏上这个对话:换对话、开新对话时清掉
     @Test fun quoteIsDroppedWhenTheConversationChanges() = runTest {
         val store = ConversationStore(tmp.newFolder())

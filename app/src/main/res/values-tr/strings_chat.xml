@@ -32,7 +32,7 @@
     <string name="recommendations_title_required">Bir başlık girin</string>
     <string name="recommendations_prompt_required">Bir istem girin</string>
     <string name="recommendations_too_long">Başlık veya istem çok uzun</string>
-    <string name="recommendations_too_many">En fazla %1$d kayıtlı görev kaydedebilirsiniz</string>
+    <string name="recommendations_too_many">En fazla %1$d görev kaydedebilirsiniz</string>
     <string name="recommendations_unreadable">Kayıtlı görevler okunamadı, bu yüzden henüz değiştirilemiyor.</string>
     <string name="recommendations_reset">Temizle ve baştan başla</string>
     <string name="recommendations_reset_body">Okunamayan dosya boş bir listeyle değiştirilecek.</string>

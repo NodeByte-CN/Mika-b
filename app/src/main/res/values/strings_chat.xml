@@ -32,8 +32,8 @@
     <string name="recommendations_title_required">Enter a title</string>
     <string name="recommendations_prompt_required">Enter a prompt</string>
     <string name="recommendations_too_long">The title or prompt is too long</string>
-    <string name="recommendations_too_many">You can save up to %1$d saved tasks</string>
-    <string name="recommendations_unreadable">Saved saved tasks could not be read, so they cannot be changed yet.</string>
+    <string name="recommendations_too_many">You can save up to %1$d tasks</string>
+    <string name="recommendations_unreadable">Saved tasks could not be read, so they cannot be changed yet.</string>
     <string name="recommendations_reset">Clear and start over</string>
     <string name="recommendations_reset_body">The unreadable file will be replaced with an empty list.</string>
     <string name="recommendations_footer">Tap a task to start a new chat with it in the input; you send it when ready. To change, delete or reorder, tap Edit.</string>

@@ -60,11 +60,12 @@ internal class ChatSendOps(private val vm: ChatViewModel, private val session: C
         }
     }
 
+    /** 批注框每敲一个字都调一次:[note] 原样存——输入时就去首尾空白的话,受控的输入框会把刚敲的空格当场删掉;拼进消息时才去(见 [QuoteMessage.compose])。 */
     fun updateNote(index: Int, note: String) {
         _ui.update { ui ->
             val q = ui.quote ?: return@update ui
             if (index !in q.items.indices) return@update ui
-            ui.copy(quote = q.copy(items = q.items.mapIndexed { i, it -> if (i == index) it.copy(note = note.trim()) else it }))
+            ui.copy(quote = q.copy(items = q.items.mapIndexed { i, it -> if (i == index) it.copy(note = note) else it }))
         }
     }
 

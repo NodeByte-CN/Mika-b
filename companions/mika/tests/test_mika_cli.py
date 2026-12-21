@@ -17,6 +17,7 @@ import tempfile
 import threading
 import unittest
 import urllib.parse
+import urllib.request
 from unittest.mock import patch
 
 SKILL = Path(__file__).resolve().parents[1]
@@ -144,6 +145,12 @@ elif args == ["get-state"]:
 elif args[:2] == ["shell", "sh"]:
     print("bootstrap " + cfg["info"]["token"])
     sys.exit(cfg.get("bootstrap_exit", 0))
+elif args[:2] == ["shell", "pidof"]:
+    print(cfg.get("pid", ""))
+elif args == ["shell", "cat", "/proc/123/cgroup"]:
+    if "cgroup" not in cfg:
+        sys.exit(1)
+    print(cfg["cgroup"])
 elif args[:2] == ["shell", "cat"]:
     if cfg.get("cat_fails"):
         sys.exit(1)
@@ -587,6 +594,47 @@ else:
             result, body = self.invoke("doctor", "--adb", str(adb), env=env)
             self.assertNotEqual(0, result.returncode)
             self.assertEqual(["-s", "phone-a", "forward", "--remove", "tcp:" + str(server.server_port)], calls()[-1])
+
+    def test_adb_read_timeout_checks_selected_package_and_releases_forward(self):
+        cli = load_cli()
+        with api() as server:
+            adb, env, _, calls = self.fake_adb(server, pid="123", cgroup="4:freezer:/frozen\n0::/uid_1")
+            args = cli.parser().parse_args(["doctor", "--adb", str(adb), "--package", "com.example.mika"])
+            args.url = args.token_file = args.device = None
+            args.request_timeout = 1
+            with patch.dict(os.environ, env), patch.object(urllib.request.OpenerDirector, "open", side_effect=TimeoutError) as send:
+                with self.assertRaises(cli.CliError) as failure:
+                    cli.execute(args, [])
+            self.assertEqual("device_frozen", failure.exception.code)
+            self.assertIn(["-s", "phone-a", "shell", "pidof", "com.example.mika"], calls())
+            self.assertIn("--remove", calls()[-1])
+            send.assert_called_once()
+
+    def test_bootstrap_freeze_needs_positive_evidence(self):
+        with api() as server:
+            for pid, group, expected in [
+                ("123", "4:freezer:/frozen", "device_frozen"),
+                ("123", "4:freezer:/", "adb"),
+                ("123", "1:memory:/frozen", "adb"),
+                ("123 456", "4:freezer:/frozen", "adb"),
+                ("123", None, "adb"),
+            ]:
+                with self.subTest(pid=pid, group=group):
+                    adb, env, _, calls = self.fake_adb(server, bootstrap_exit=1, pid=pid,
+                                                       **({} if group is None else {"cgroup": group}))
+                    _, body = self.invoke("connect", "--adb", str(adb), env=env)
+                    self.assertEqual(expected, body["error"]["code"])
+                    self.assertFalse(any("forward" in c for c in calls()))
+
+    def test_write_timeout_keeps_unknown_outcome(self):
+        cli = load_cli()
+        client = cli.Client("http://localhost", TOKEN)
+        with patch.object(client.opener, "open", side_effect=TimeoutError) as send:
+            with self.assertRaises(cli.CliError) as failure:
+                client.request("POST", mutation=True, task_id="t1")
+        self.assertEqual("outcome_unknown", failure.exception.code)
+        self.assertEqual("t1", failure.exception.details["task_id"])
+        send.assert_called_once()
 
     def test_bootstrap_failure_does_not_expose_script_output(self):
         with api() as server:

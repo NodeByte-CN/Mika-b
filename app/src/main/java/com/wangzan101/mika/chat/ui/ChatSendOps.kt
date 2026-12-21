@@ -76,14 +76,6 @@ internal class ChatSendOps(private val vm: ChatViewModel, private val session: C
         if (this == null || this.from != from) QuoteMessage.Quotes(from, listOf(QuoteMessage.AnnotatedQuote(text, note)))
         else copy(items = items + QuoteMessage.AnnotatedQuote(text, note))
 
-    /** 编辑旧消息时把待发列表压平成单条引用(编辑界面不重建多段结构):单条无批注原样,否则拼成带「批注：」的文本。 */
-    private fun QuoteMessage.Quotes?.toSingleQuote(): QuoteMessage.Quote? {
-        if (this == null || items.isEmpty()) return null
-        val text = if (items.size == 1 && items[0].note.isBlank()) items[0].text
-        else items.joinToString("\n") { it.text + if (it.note.isBlank()) "" else "\n批注：${it.note}" }
-        return QuoteMessage.Quote(from, text)
-    }
-
     /**
      * 发送输入框里的话;有引用时引用写在话的前面(见 [QuoteMessage]),发出去后清掉。返回 false 表示没发出去(条件不满足)。
      * 去向按先后:通话在等主人回话时交给通话;任务在等回答时是回答;带附件时派成前台跟着的一件新任务(不经前台模型);
@@ -485,7 +477,7 @@ internal class ChatSendOps(private val vm: ChatViewModel, private val session: C
         val editing = ui.editing ?: return false
         val parts = EditableMessageParts.parse(editing.originalGoal)
         if (!parts.canSave(ui.input)) return false
-        return parts.compose(ui.input, ui.quote.toSingleQuote()) != editing.originalGoal
+        return parts.composeWithQuotes(ui.input, ui.quote) != editing.originalGoal
     }
 
     fun saveEditOnly(): Boolean {
@@ -496,7 +488,7 @@ internal class ChatSendOps(private val vm: ChatViewModel, private val session: C
         if (editing.turnIndex !in ui.exchanges.indices) return false
         val parts = EditableMessageParts.parse(editing.originalGoal)
         if (!parts.canSave(ui.input)) return false
-        val newGoal = parts.compose(ui.input, ui.quote.toSingleQuote())
+        val newGoal = parts.composeWithQuotes(ui.input, ui.quote)
         val changed = newGoal != editing.originalGoal
         if (changed && !store.editTurnUserText(id, editing.turnIndex, newGoal)) {
             return false
@@ -534,7 +526,7 @@ internal class ChatSendOps(private val vm: ChatViewModel, private val session: C
         val current = ui.exchanges.getOrNull(editing.turnIndex) ?: return false
         val parts = EditableMessageParts.parse(editing.originalGoal)
         if (!parts.canSave(ui.input)) return false
-        val newGoal = parts.compose(ui.input, ui.quote.toSingleQuote())
+        val newGoal = parts.composeWithQuotes(ui.input, ui.quote)
         val history = if (newGoal != editing.originalGoal) (current.editHistory + editing.originalGoal).takeLast(ConversationStore.MAX_EDIT_HISTORY)
             else current.editHistory
         return resend(editing.turnIndex, newGoal, history, check) { editing.stashedDraft.applyTo(it) }

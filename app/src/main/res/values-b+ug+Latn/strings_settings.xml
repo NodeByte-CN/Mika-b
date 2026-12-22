@@ -212,4 +212,13 @@
     <string name="mcp_catalog_added">Qoshulghan</string>
     <string name="settings_sandbox_sub">Muka höjjet bir terep qilidighan, qolyazma ijra qilidighan jay</string>
     <string name="settings_sandbox_aliases">Qum sanduqi hësablash muhiti höjjet we hësablash muhiti</string>
+    <string name="provider_custom_headers">Ixtiyari telep bëshi</string>
+    <string name="provider_custom_headers_hint">Her qëtimliq telepte ishlitilidighan API achquchini qisturush üchün qimmetke {{apiKey}} ni kirgüzüng.</string>
+    <string name="provider_custom_header_delete">Telep bëshini öchürüsh</string>
+    <string name="provider_custom_header_enabled">Telep bëshini qozghitish</string>
+    <string name="provider_header_invalid_name">Aldin saqlap qoyulmighan inawetlik nam kirgüzüng.</string>
+    <string name="provider_header_duplicate">Chong we kichik herp perqlendürülmeydu, nam tekrarlanmisun.</string>
+    <string name="provider_header_invalid_value">Qur almashturmay bosh bolmighan ASCII qimmiti kirgüzüng.</string>
+    <string name="provider_custom_headers_saved">Telep bëshi saqlandi</string>
+    <string name="provider_custom_headers_failed">Telep bëshini saqlighili bolmidi. Qayta sinang.</string>
 </resources>

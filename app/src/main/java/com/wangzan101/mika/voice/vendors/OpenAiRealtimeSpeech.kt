@@ -30,12 +30,13 @@ internal class OpenAiRealtimeSpeechModel(
     private val headers: Map<String, String>,
     private val defaultVoice: String,
     private val http: OkHttpClient = VendorHttp.client,
+    private val apiKey: String? = null,
 ) : StreamingTtsModel {
     override fun streamAudio(request: TtsRequest): Flow<TtsAudioPart> = flow {
         val text = request.text.trim()
         if (text.isEmpty()) throw TtsError.Unsupported("text is empty")
         val voice = OpenAiCallProtocol.speechVoice(request.voice?.takeIf { it.isNotBlank() } ?: defaultVoice)
-        val socket = VendorHttp.openSocket(url, http, headers = headers)
+        val socket = VendorHttp.openSocket(url, http, headers = headers, apiKey = apiKey)
         try {
             socket.ws.send(OpenAiCallProtocol.speechSession(voice, request.speed ?: 1f))
             for (piece in VendorTts.pieces(text, PIECE_CHARS)) {

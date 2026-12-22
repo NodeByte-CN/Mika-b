@@ -1,5 +1,6 @@
 package com.wangzan101.mika.settings
 
+import com.wangzan101.mika.core.model.redactProviderHeaderErrors
 import android.content.Context
 import com.wangzan101.mika.core.agent.GroupWeights
 import com.wangzan101.mika.core.agent.ModelHealthRegistry
@@ -9,6 +10,7 @@ import com.wangzan101.mika.core.model.chatgpt.ChatGptTokens
 import com.wangzan101.mika.core.model.Capabilities
 import com.wangzan101.mika.core.model.ChatModel
 import com.wangzan101.mika.core.model.ClientHeaders
+import com.wangzan101.mika.core.model.providerHeadersRedirectInterceptor
 import com.wangzan101.mika.core.model.ModelCatalog
 import com.wangzan101.mika.core.model.ModelEndpoint
 import com.wangzan101.mika.core.model.ModelGroup
@@ -84,6 +86,7 @@ class ProviderStore(
     internal val accountTokens = mutableMapOf<String, AccountTokens>()
     internal val configFile = File(dir, CONFIG_FILE)
     internal val keyFile = File(dir, KEY_FILE)
+    internal val headerFile = File(dir, HEADER_FILE)
     internal val chatGptHostFile = File(dir, CHATGPT_HOST_FILE)
     internal val json = Json { ignoreUnknownKeys = true }
 
@@ -115,9 +118,11 @@ class ProviderStore(
 
     /** 服务商 id → 加密后的 Key。 */
     internal var keys: Map<String, String> = emptyMap()
+    internal val headerSecrets = ProviderHeaderSecrets(headerFile, cipher)
 
     init {
         dir.mkdirs()
+        headerSecrets.load()
         load()
     }
 
@@ -175,6 +180,7 @@ class ProviderStore(
     companion object {
         internal const val CONFIG_FILE = "providers.json"
         internal const val KEY_FILE = "provider-keys.json"
+        internal const val HEADER_FILE = "provider-headers.json"
         internal const val CHATGPT_HOST_FILE = "chatgpt-host.json"
 
         /** 各家预设沿用的旧上下文默认值;预设改了默认后,存着这个值的配置由 [repairStaleContextDefaults] 跟上去。 */
@@ -187,13 +193,26 @@ class ProviderStore(
         internal const val USE_NONE = "none"
 
         // 连服务商的客户端都经 NetProxy 建:走设置 › 网络代理,本机、局域网地址(本地模型)直连
-        internal val http by lazy { NetProxy.shared.client(OkHttpClient.Builder().readTimeout(DEFAULT_MODEL_READ_TIMEOUT_SECONDS.toLong(), TimeUnit.SECONDS)) }
+        internal val http by lazy {
+            NetProxy.shared.client(
+                OkHttpClient.Builder()
+                    .readTimeout(DEFAULT_MODEL_READ_TIMEOUT_SECONDS.toLong(), TimeUnit.SECONDS)
+                    .addInterceptor { chain -> redactProviderHeaderErrors(chain) }
+                    .addNetworkInterceptor { chain -> providerHeadersRedirectInterceptor(chain) },
+            )
+        }
 
         /** 和对话模型共用的连接池;同一服务商的其他请求(如语音转写)也用它。 */
         val modelHttp: OkHttpClient get() = http
 
         /** 列模型、账号登录换令牌用的:读超时短一些,同样走网络代理。 */
-        internal val shortHttp by lazy { NetProxy.shared.client(OkHttpClient.Builder().readTimeout(30, TimeUnit.SECONDS)) }
+        internal val shortHttp by lazy {
+            NetProxy.shared.client(
+                OkHttpClient.Builder().readTimeout(30, TimeUnit.SECONDS)
+                    .addInterceptor { chain -> redactProviderHeaderErrors(chain) }
+                    .addNetworkInterceptor { chain -> providerHeadersRedirectInterceptor(chain) },
+            )
+        }
 
         internal val catalog by lazy { ModelCatalog(shortHttp) }
 

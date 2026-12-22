@@ -102,8 +102,9 @@ internal fun ProviderStore.meteredWith(
     val (effort, cap) = if (purpose == UsagePurpose.Proactive) {
         ProactiveModelSetup.of(adapterFor(cfg, listed?.endpoint).first, ReasoningOptions.of(cfg, listed), roleEffort, call)
     } else roleEffort to null
-    return modelFactory(configured, apiKey(cfg.id), listed?.endpoint, ClientSetup(
-        headers(p?.sessionHeader, session), maxOutputTokens = cap, reasoningEffort = effort,
+    val key = apiKey(cfg.id)
+    return modelFactory(configured, key, listed?.endpoint, ClientSetup(
+        headers(p?.sessionHeader, session, p?.id), maxOutputTokens = cap, reasoningEffort = effort,
         thinkingTypes = listed?.thinkingTypes, readTimeoutSeconds = settings?.readTimeoutSeconds,
         serviceTier = p?.requestedServiceTier(cfg.model, listed?.endpoint),
         promptCacheKey = session.id,
@@ -192,7 +193,7 @@ fun ProviderStore.googleGroundingSearch(session: ModelSession = ModelSession.fre
                 apiKey = target.apiKey,
                 model = target.model,
                 client = http,
-                headers = headers(target.sessionHeader, session),
+                headers = headers(target.sessionHeader, session, target.providerId),
                 keySupplier = pool?.nextKey,
                 keyLedger = pool?.keyLedger,
             )
@@ -208,10 +209,10 @@ fun ProviderStore.ttsModel(choice: VoiceChoice, capabilities: TtsCapabilities): 
     val model = choice.model.trim()
     if (p.baseUrl.trim().toHttpUrlOrNull() == null) return null
     val client = modelHttp.newBuilder().readTimeout(120, TimeUnit.SECONDS).build()
-    val header = headers(p.sessionHeader, ModelSession.fresh())
     // 服务商存着多把 Key 时每次合成现取池里的一把,被拒(429/401/403)记账换下一把
     val pool = keyRotation(p.id)
     val key = pool?.nextKey?.invoke() ?: providerKeys(p.id).firstOrNull()
+    val header = headers(p.sessionHeader, ModelSession.fresh(), p.id)
     return when (choice.protocol) {
         TtsProtocol.OpenAiSpeech -> OpenAiSpeechModel(p.baseUrl, key, model, capabilities, client, header,
             keySupplier = pool?.nextKey, keyLedger = pool?.keyLedger)
@@ -250,10 +251,10 @@ fun ProviderStore.imageModel(choice: ImageChoice, capabilities: ImageCapabilitie
         }
     }
     val p = provider(choice.providerId)?.takeIf { it.canGenerateImages() } ?: return null
-    val header = headers(p.sessionHeader, ModelSession.fresh())
     // 服务商存着多把 Key 时每次生成现取池里的一把,被拒(429/401/403)记账换下一把;整串连起来的 Key 绝不当成一把发出去
     val pool = keyRotation(p.id)
     val key = pool?.nextKey?.invoke() ?: providerKeys(p.id).firstOrNull()
+    val header = headers(p.sessionHeader, ModelSession.fresh(), p.id)
     return when (p.imageProtocol()) {
         ImageProtocol.OpenAiImages -> OpenAiImagesModel(p.baseUrl, key, choice.model, capabilities, client, header,
             keySupplier = pool?.nextKey, keyLedger = pool?.keyLedger)
@@ -279,7 +280,7 @@ fun ProviderStore.videoModel(choice: VideoChoice?, settings: VideoSettings? = nu
     val raw = if (p == null) settings?.serviceKey(target.id) else pool?.nextKey?.invoke() ?: providerKeys(p.id).firstOrNull()
     val key = raw?.trim()?.takeIf { it.isNotEmpty() && ApiKeyText.isHeaderLegal(it) } ?: return null
     val client = modelHttp.newBuilder().readTimeout(60, TimeUnit.SECONDS).build()
-    val header = headers(p?.sessionHeader, ModelSession.fresh())
+    val header = headers(p?.sessionHeader, ModelSession.fresh(), p?.id)
     return target.backend.create(VideoEndpoint(target.baseUrl.trim(), key, ready.model, client, header, pool?.nextKey, pool?.keyLedger))
 }
 
@@ -297,7 +298,9 @@ suspend fun ProviderStore.probe(
     val probeKey = apiKey?.let { KeyPoolManager.shared.parseKeys(it).firstOrNull() ?: it }
     val cfg = ProviderConfig(PROBE_ID, kind, baseUrl, model, caps.copy(toolCalls = true), providerId = providerId)
     val session = ModelSession.fresh()
-    val m = modelFactory(cfg, probeKey, endpoint, ClientSetup(headers(sessionHeader, session), PROBE_MAX_TOKENS, promptCacheKey = session.id))
+    val m = modelFactory(cfg, probeKey, endpoint, ClientSetup(
+        headers(sessionHeader, session, providerId), PROBE_MAX_TOKENS, promptCacheKey = session.id,
+    ))
     return try {
         val reply = m.complete(PROBE_SYSTEM, listOf(Message(Role.User, listOf(Part.Text(PROBE_TEXT)), Author.Mika)), listOf(PROBE_TOOL))
         if (reply.parts.any { it is Part.ToolCall }) ProbeResult.ToolCalled else ProbeResult.NoToolCall
@@ -315,9 +318,11 @@ internal fun ProviderStore.listedOf(cfg: ProviderConfig): ListedModel? =
     provider(cfg.providerId)?.models?.firstOrNull { it.id == cfg.model }
 
 /** 列出这个服务商的可用模型(见 [ModelCatalog]);不属于任何对话,声明了会话头的用新的会话号。 */
-suspend fun ProviderStore.listModels(kind: ProviderConfig.Kind, baseUrl: String, apiKey: String?, sessionHeader: String? = null): ModelListResult {
+suspend fun ProviderStore.listModels(
+    kind: ProviderConfig.Kind, baseUrl: String, apiKey: String?, sessionHeader: String? = null, providerId: String? = null,
+): ModelListResult {
     val probeKey = apiKey?.let { KeyPoolManager.shared.parseKeys(it).firstOrNull() ?: it }
-    val listed = modelLister(kind, baseUrl, probeKey, headers(sessionHeader, ModelSession.fresh()))
+    val listed = modelLister(kind, baseUrl, probeKey, headers(sessionHeader, ModelSession.fresh(), providerId))
     // 这家不提供列表、或列出来是空的:用内置的这家模型清单。Key 不对、连不上这类失败照实说,不拿清单盖过去
     val noList = (listed as? ModelListResult.Failed)?.reason == ListFailure.NotSupported || (listed as? ModelListResult.Ok)?.models?.isEmpty() == true
     if (!noList) return listed
@@ -328,7 +333,7 @@ suspend fun ProviderStore.listModels(kind: ProviderConfig.Kind, baseUrl: String,
 suspend fun ProviderStore.listModels(p: Provider): ModelListResult {
     if (p.kind != ProviderConfig.Kind.ChatGpt && p.kind != ProviderConfig.Kind.Xai) {
         val key = activeApiKey(p.id) ?: providerKeys(p.id).firstOrNull()
-        return listModels(p.kind, p.baseUrl, key, p.sessionHeader)
+        return listModels(p.kind, p.baseUrl, key, p.sessionHeader, p.id)
     }
     val token = try {
         if (p.kind == ProviderConfig.Kind.ChatGpt) tokensFor(p.id).get(fresh = false) else accountTokensFor(p.id).get(fresh = false)
@@ -340,5 +345,5 @@ suspend fun ProviderStore.listModels(p: Provider): ModelListResult {
         return ModelListResult.Failed(if (e is ModelError.Network || e is ModelError.Proxy) ListFailure.of(e) else ListFailure.Server)
     }
     val base = provider(p.id)?.baseUrl ?: p.baseUrl
-    return listModels(p.kind, base, token, p.sessionHeader)
+    return listModels(p.kind, base, token, p.sessionHeader, p.id)
 }

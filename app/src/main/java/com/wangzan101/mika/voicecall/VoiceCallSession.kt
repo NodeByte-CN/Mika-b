@@ -52,7 +52,7 @@ enum class EndReason { Hangup, Notification, IncomingCall, Idle, Background;
     }
 }
 
-enum class VoiceCallError { Auth, ConnectTimeout, Disconnected, RateLimited, Provider, MicSilent, AudioFocus, Playback, Busy }
+enum class VoiceCallError { Auth, ModelUnavailable, ConnectTimeout, Disconnected, RateLimited, Provider, MicSilent, AudioFocus, Playback, Busy }
 
 /**
  * 应用内实时语音通话编排。一次接通的全链:等前台 RESUMED → 电话忙检测 → 音频焦点 → 连接实时会话 →
@@ -117,6 +117,9 @@ class VoiceCallSession(
     /** 进入「在想」的时刻(clockNanos);模型每吐一个字、出一块音频或再调一次工具就重置,超过 [THINKING_TIMEOUT_MS] 没动静算断连。 */
     @Volatile private var thinkingSinceNanos = 0L
 
+    // 标准通话收到文字后会先中断上一轮播报。收到新音频前，旧播放不能结束这次等待。
+    private var waitingForTypedReply = false
+
     /** 已经问过「还在吗」、还没等到你或任务的新动静:这期间 Mika 自己说的话不重新计时(那就是在念提醒)。 */
     @Volatile private var idleWarned = false
 
@@ -151,7 +154,10 @@ class VoiceCallSession(
      * 由装配方显示后告诉会话。正在播报时不动,播完自然回到听。
      */
     fun onLocalReply() {
-        _turn.compareAndSet(VoiceCallTurn.Thinking, VoiceCallTurn.Listening)
+        synchronized(lock) {
+            waitingForTypedReply = false
+            _turn.compareAndSet(VoiceCallTurn.Thinking, VoiceCallTurn.Listening)
+        }
     }
 
     /** 此刻接通的会话;没接通时为 null。 */
@@ -168,7 +174,7 @@ class VoiceCallSession(
         if (_state.value !is VoiceCallState.Active) return
         markActivity(fromMika = false)
         onUserTranscript(clean, true)
-        _turn.value = VoiceCallTurn.Thinking
+        beginThinking(typed = true)
         requestGate.onUserTranscript(clean, fromProvider = false)
         if (live?.sendUserText(clean) == true) return
         requestGate.acceptTyped(clean)
@@ -242,6 +248,7 @@ class VoiceCallSession(
                 // 启动竞速:上一终态已被 end/hangup 落下时,本次尝试直接放弃
                 if (terminal && _state.value !is VoiceCallState.Failed) return
                 terminal = false
+                waitingForTypedReply = false
             }
             _state.value = VoiceCallState.Connecting
             _turn.value = VoiceCallTurn.Listening
@@ -411,13 +418,15 @@ class VoiceCallSession(
             echoWindow.append(text)
             onAssistantTranscript(text, final)
         }
-        fun listen() {
+        fun listen() = synchronized(lock) {
+            waitingForTypedReply = false
             _turn.value = VoiceCallTurn.Listening
         }
         realtime.events.collect { event ->
             when (event) {
                 is VolcRealtimeEvent.Audio -> {
                     markActivity(fromMika = true)
+                    if (event.pcm.isNotEmpty()) synchronized(lock) { waitingForTypedReply = false }
                     thinkingSinceNanos = clockNanos()
                     if (queue.offer(event.pcm) == null) throw VoiceCallFailure(VoiceCallError.Playback)
                 }
@@ -429,19 +438,18 @@ class VoiceCallSession(
                         requestGate.onUserTurnStart()
                         synchronized(held) { awaitingTranscript = true }
                     }
-                    queue.invalidate()
+                    synchronized(lock) {
+                        queue.invalidate()
+                        if (event == VolcRealtimeEvent.UserSpeaking || !waitingForTypedReply) listen()
+                    }
                     audio.interruptPlayback()
                     _speakerLevel.value = 0f
                     flushAssistantText(final = false)
-                    listen()
                 }
                 is VolcRealtimeEvent.UserTranscript -> {
                     markActivity(fromMika = false)
                     onUserTranscript(event.text, event.isFinal)
-                    if (event.isFinal && event.isCurrentTurn) {
-                        _turn.value = VoiceCallTurn.Thinking
-                        thinkingSinceNanos = clockNanos()
-                    }
+                    if (event.isFinal && event.isCurrentTurn) beginThinking()
                     if (event.isFinal) requestGate.onTranscriptionObserved()
                     // 先登记当轮 final+complete 转写,之后的 function_call 才有资格过闸
                     if (event.isFinal && event.isCompleteFinal && event.isCurrentTurn && !event.hasUnresolvedPriorTurn) {
@@ -533,10 +541,13 @@ class VoiceCallSession(
             try {
                 if (queue.isCurrent(block)) {
                     audio.writePlayback(pcm, block.byteCount)
-                    _speakerLevel.value = levelOf(pcm, block.byteCount)
-                    lastSpokeNanos = clockNanos()
-                    markActivity(fromMika = true)
-                    _turn.value = VoiceCallTurn.Speaking
+                    synchronized(lock) {
+                        if (!queue.isCurrent(block) || waitingForTypedReply) return@synchronized
+                        _speakerLevel.value = levelOf(pcm, block.byteCount)
+                        lastSpokeNanos = clockNanos()
+                        markActivity(fromMika = true)
+                        _turn.value = VoiceCallTurn.Speaking
+                    }
                 }
             } catch (cancelled: CancellationException) {
                 throw cancelled
@@ -554,10 +565,16 @@ class VoiceCallSession(
         while (true) {
             delay(TURN_POLL_MS)
             if (_turn.value == VoiceCallTurn.Speaking && clockNanos() - lastSpokeNanos >= SPEAKING_IDLE_MS * 1_000_000L) {
-                _turn.value = VoiceCallTurn.Listening
+                _turn.compareAndSet(VoiceCallTurn.Speaking, VoiceCallTurn.Listening)
                 _speakerLevel.value = 0f
             }
         }
+    }
+
+    private fun beginThinking(typed: Boolean = false) = synchronized(lock) {
+        waitingForTypedReply = typed
+        thinkingSinceNanos = clockNanos()
+        _turn.value = VoiceCallTurn.Thinking
     }
 
     /** 模型进了「在想」却一直没吐字、没出音频、没再调工具:过 [THINKING_TIMEOUT_MS] 算断连,落失败给明确提示,不让人干等。 */
@@ -565,7 +582,7 @@ class VoiceCallSession(
         while (true) {
             delay(TURN_POLL_MS)
             if (_turn.value != VoiceCallTurn.Thinking) continue
-            if (thinkingSinceNanos != 0L && clockNanos() - thinkingSinceNanos >= THINKING_TIMEOUT_MS * 1_000_000L) {
+            if (clockNanos() - thinkingSinceNanos >= THINKING_TIMEOUT_MS * 1_000_000L) {
                 throw VoiceCallFailure(VoiceCallError.Disconnected)
             }
         }
@@ -606,6 +623,7 @@ class VoiceCallSession(
 
 private fun VolcRealtimeException.Kind.toVoiceCallError(): VoiceCallError = when (this) {
     VolcRealtimeException.Kind.AUTH -> VoiceCallError.Auth
+    VolcRealtimeException.Kind.MODEL_UNAVAILABLE -> VoiceCallError.ModelUnavailable
     VolcRealtimeException.Kind.TIMEOUT -> VoiceCallError.ConnectTimeout
     VolcRealtimeException.Kind.RATE_LIMITED -> VoiceCallError.RateLimited
     VolcRealtimeException.Kind.NETWORK -> VoiceCallError.Disconnected

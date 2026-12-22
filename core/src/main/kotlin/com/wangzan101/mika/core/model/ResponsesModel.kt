@@ -160,13 +160,11 @@ class ResponsesModel(
         cacheKey: String?,
     ): Request =
         Request.Builder().url(endpoint)
-            .withHeaders(headers)
-            .apply { if (!bearer.isNullOrEmpty()) headerOrReject("Authorization", "Bearer $bearer") }
             .header("Accept", "text/event-stream")
             .postInference(InferenceProtocol.Responses, body(system, messages, tools, includeReasoning, serial, cacheKey)) {
                 if (chatGptPlan || endpoint.toHttpUrlOrNull()?.host == "api.openai.com") "openai" else "openai_compatible"
             }
-            .build()
+            .build().withHeaders(headers, bearer)
 
     private fun toolJson(t: ToolSpec): JsonObject = buildJsonObject {
         put("type", "function")

@@ -210,4 +210,13 @@
     <string name="mcp_catalog_added">追加済み</string>
     <string name="settings_sandbox_sub">Mika がファイルを処理し、スクリプトを実行する場所</string>
     <string name="settings_sandbox_aliases">サンドボックス 計算環境</string>
+    <string name="provider_custom_headers">カスタムリクエストヘッダー</string>
+    <string name="provider_custom_headers_hint">値に {{apiKey}} と入力すると、リクエストごとに使用する API キーに置き換わります。</string>
+    <string name="provider_custom_header_delete">ヘッダーを削除</string>
+    <string name="provider_custom_header_enabled">このヘッダーを有効にする</string>
+    <string name="provider_header_invalid_name">予約名以外の有効なヘッダー名を入力してください。</string>
+    <string name="provider_header_duplicate">大文字と小文字を区別せずに一意の名前を付けてください。</string>
+    <string name="provider_header_invalid_value">改行を含まない空でない ASCII 値を入力してください。</string>
+    <string name="provider_custom_headers_saved">ヘッダーを保存しました</string>
+    <string name="provider_custom_headers_failed">ヘッダーを保存できませんでした。もう一度お試しください。</string>
 </resources>

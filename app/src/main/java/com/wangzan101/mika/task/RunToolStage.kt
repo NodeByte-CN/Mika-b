@@ -258,7 +258,9 @@ internal suspend fun TaskRun.assembleTools(a: RunAssembly, m: RunModels, ph: Run
         selfOperate = selfPort,
         pluginTools = pluginTools, pluginScriptRunner = pluginRunner,
         pluginArgsDir = java.io.File(service.cacheDir, "plugin-args"),
-        miniapps = miniApps)
+        miniapps = miniApps,
+        // 设置里登录了 ChatGPT Skydive、这台手机开得了 WebRTC 才给(条件检查、子任务不给)
+        skydive = skydivePort(conditionCheck || provenance.origin == RunOrigin.Child))
     dispatcher = tools
     tools.manualControl = manualControl
     manualTargetNow = target@{
@@ -278,4 +280,16 @@ internal suspend fun TaskRun.assembleTools(a: RunAssembly, m: RunModels, ph: Run
     }
     side.launch { manualControl.state.collect { loop?.state?.value?.let(::publish) } }
     return RunTools(runApproval, promptHook, tools)
+}
+
+/** 这个任务的 Skydive 入口:登录了且手机支持才有。 */
+private fun TaskRun.skydivePort(excluded: Boolean): com.wangzan101.mika.core.cap.phone.skydive.SkydivePort? {
+    if (excluded) return null
+    val store = com.wangzan101.mika.settings.SkydiveAccountStore.get(service)
+    if (store.account.value == null || !com.wangzan101.mika.cap.phone.skydive.AndroidSkydivePort.supported(service)) return null
+    return com.wangzan101.mika.cap.phone.skydive.AndroidSkydivePort(
+        service, com.wangzan101.mika.settings.ProviderStore.shortHttp,
+        display = { phone?.display?.current },
+        credentials = { fresh -> store.tokens.get(fresh) },
+    )
 }

@@ -224,6 +224,21 @@ AI 电话能力在 `core/calls/`(§19([calls.md](calls.md)))。
 - **接管**:需要用户亲手处理(登录、验证码等)时,`hand_to_user` 发通知;用户点「我来处理」,虚拟屏上的 App 挪到主屏;处理完点「处理好了」或「我自己做完了」挪回去,Agent 先重新读界面核实再继续;「跳过」不算办成(`app/takeover/Takeover.kt`)。多个任务的接管排队。
 - **用户打开了任务正在用的 App**:用户在主屏上打开它时,安卓把它的任务挪到主屏,任务暂停在「你打开了这个 App,用完点继续」,点「继续」之后再挪回虚拟屏;Mika 不自己判断用户用完没有,免得当着用户把 App 抽走(`app/task/TaskGate.kt`,发现挪走的是 `DeviceStateWatcher` 每半秒看一眼任务在哪块屏)。定时任务这类无人在场的运行没有人在等「继续」:最多等 10 分钟,到点没人点就以「你打开了这个 App,等了 10 分钟没人点继续」失败收尾(和无人值守时解不开锁屏同一条路),不再占着手机座位;用户在场、只联系得上的运行照旧一直等。
 
+### ChatGPT Skydive
+
+用户自己的 ChatGPT 账号(Mika 不预先按套餐拦,以 ChatGPT 回的为准;目前服务端只放行 Pro 和 Business Premium 席位,Plus、Business Standard 握手返回 403,页面写明这一点并给「重新连接」和「换一个账号」)接 OpenAI 的实时操作模型 Skydive:画面经 WebRTC 推过去,它回桌面鼠标键盘指令,Mika 换成触屏执行。Skydive 没有开放给第三方的接口,登录借用 Codex CLI 的公开 OAuth client(回调固定 `http://localhost:1455/auth/callback`),请求头按 OpenAI 自己的 macOS 客户端写,随时可能失效;默认没有,用户登录了才有。
+
+- 协议、指令换算、会话:`core/cap/phone/skydive/`(`SkydiveProtocol` 消息格式,`SkydiveDriver` 鼠标语义换触屏,`SkydiveSession` 任务里的一次性会话,`SkydiveLive` 实时操控页的常驻会话,`SkydiveSignIn` 登录与刷新)。
+- 安卓一侧:`app/cap/phone/skydive/`。`SkydiveWebRtc` 用 libwebrtc 推 H.264(编码器按 `org.webrtc.AnyH264EncoderFactory` 挑手机上有的 AVC 编码器,硬件优先;原生库只带 arm64-v8a,别的架构不提供 Skydive);`SkydiveStage` 是实时操控页自己的虚拟屏,指令和用户触摸都由内置助手直接注入,不走任务那套核实;令牌加密存在 `settings/SkydiveAccountStore`。
+- 任务里:登录了就有 `skydive_operate`(能力 id `skydive`),模型把手机屏上的一段操作整段交给它;用不了(套餐、登录失效)时回到普通手机工具。
+- 实时操控页(页面 `Route.Skydive`,`skydive/ui/SkydiveScreen.kt`,聊天页右上角 ⋯ 进入,设计稿 `docs/design/prototypes/2026-12-21-skydive-voice-v7.html`):独立一页、不进聊天记录;白底,虚拟屏上除了 Skydive 的手指(小黑箭头)什么都不放,状态写在屏下面两行。
+  - 虚拟屏上先放 Mika 的桌面页 `SkydiveHomeActivity`:顶上搜索框(中文名、英文名、包名都认;Skydive 按 Cmd+空格 直接进搜索)、一行「最近用过」(`SkydiveRecents`)、下面三列全部 App,整格可点。打字时话里点了 App 名(取最长,中英文名都认)就由内置助手直接打开(`NamedApp.kt`)。
+  - 底部:左边打字,中间一颗主按钮管会话(在听点了暂停、干活点了停下、暂停点了继续),右边全屏(虚拟屏铺满,顶部一条半透明胶囊显示状态)。「点中间暂停」只教前 3 次(`SkydiveTeach`)。
+  - 暂停是真正断开 Skydive(不推画面、不耗额度),虚拟屏留着;2 分钟没动静、Mika 退到后台也自动暂停,后者回来自动续上(`SkydiveController`)。
+  - 每次连上先发一条只给它看的说明(`SkydiveProtocol.PHONE_PRIMER`):这是安卓手机;点了输入框直接打字(虚拟屏上不弹键盘、不显示光标,它看不到就不敢打字);发消息点发送按钮;返回用左上角箭头。任务里的 `skydive_operate` 同样带上。
+  - 执行:滑动按距离定时长、终点停一下再抬手(不甩,`SkydiveDriver.settledStroke`);点在空白时靠到 24dp 内最近的可点控件(`TapSnap`);打字先用无障碍对焦点输入框粘贴、再直接写、最后才 Ctrl+V。
+  - Skydive 在这个模式下不开口说话(实测没有声音),声音开关只在右上角 ⋯ 里。
+
 ## web:内置浏览器
 
 - WebView 渲染在 App 自建的私有虚拟显示上(`app/cap/web/WebHost.kt`),不占手机屏幕,也不需要内置助手;默认用桌面版页面(`app/cap/web/cdp/DesktopProfile.kt`),可按网站记住桌面版或手机版(`web_site_mode`)。
@@ -330,7 +345,7 @@ AI 电话能力在 `core/calls/`(§19([calls.md](calls.md)))。
 ## sandbox:Linux 沙箱
 
 - 基于 PRoot 和 Alpine 3.22 的运行环境,随 APK 自带,App 启动时在后台离线解包(`app/cap/sandbox/RuntimePreparer.kt`、`RootfsInstaller.kt`);Mika 升级后自动重新解包。沙箱程序只有 arm64 版本,其他设备显示「此设备不支持(需要 arm64)」,模型也被告知不用这组工具。来源与构建见 `tools/sandbox/README.md`。
-- 每个对话一个工作区,沙箱里是 `/workspace`,跨消息保留;聊天里附加的文件放进 `/workspace/inbox/`;`share_file` 把文件交给用户:默认放进这段对话(复制到 Mika 私有的 `files/conversation-files/<对话>/`,`app/chat/KeptFiles.kt`,经 `AttachFilesProvider` 的只读地址打开),对话里显示为文件卡片、侧栏「文件」也列着,对话删掉时一起删;用户要存到手机时(`download: true`,或查看页顶栏的「存到手机」)才存进「下载/Mika」;没有对话的沙箱(终端)和 `mika share` 照旧存进「下载/Mika」;点卡片时网页、Markdown、PDF、图片和文本类文件在 App 里的查看页打开(`FileViewerActivity`,见第 15 节([ui.md](ui.md))),其余交给系统里能打开它的 App。
+- 每个对话一个工作区,沙箱里是 `/workspace`,跨消息保留;聊天里附加的文件放进 `/workspace/inbox/`;`share_file` 把文件交给用户:默认放进这段对话(复制到 Mika 私有的 `files/conversation-files/<对话>/`,`app/chat/KeptFiles.kt`,经 `AttachFilesProvider` 的只读地址打开),对话里显示为文件卡片、侧栏「文件」也列着,对话删掉时一起删(分支和原对话共用同一份文件,别的对话还在引用的那份留着,删到最后一段引用它的对话才删);用户要存到手机时(`download: true`,或查看页顶栏的「存到手机」)才存进「下载/Mika」;没有对话的沙箱(终端)和 `mika share` 照旧存进「下载/Mika」;点卡片时网页、Markdown、PDF、图片和文本类文件在 App 里的查看页打开(`FileViewerActivity`,见第 15 节([ui.md](ui.md))),其余交给系统里能打开它的 App。
 - 默认联网,设置 → 高级 → 运行环境里关闭「允许脚本联网」后才断网;设备无法隔离网络时,只有打开「允许脚本联网」才能运行(`AndroidSandbox`、`AdvancedSection` 的提示)。每个任务有累计运行时间预算,同一条命令反复失败会被叫停(`core/cap/sandbox/SandboxGuard.kt`)。
 - **网络代理**:用的是设置 › 高级的「网络代理」(见architecture.md 第 12 节「网络代理」),这一页不再重复显示。只在允许联网的命令里给(`AndroidSandbox` 不联网时传空),经 `ProcRunner.env` 放进 `http_proxy`/`https_proxy`/`all_proxy`(大小写各一份)和 `no_proxy`(`LocalHosts.NO_PROXY`:本机、局域网网段和后缀直连);`https://` 代理只有这里的命令用得上。
 - **已用空间**:同一页下面一组(`SandboxUsageReader`,`app/cap/sandbox/SandboxUsage.kt`):合计、运行环境、技能、对话的工作区各占多少,再按对话列出工作区(按对话标题,对话已删掉的写「已删除的对话」,大的在前)。

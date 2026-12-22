@@ -13,6 +13,12 @@ import com.wangzan101.mika.settings.AesGcmKeyCipher
 import com.wangzan101.mika.settings.KeyCipher
 import com.wangzan101.mika.settings.ImageModelSettings
 import com.wangzan101.mika.settings.McpServerStore
+import com.wangzan101.mika.settings.ProviderConfig
+import com.wangzan101.mika.settings.ProviderHttpHeader
+import com.wangzan101.mika.settings.ProviderStore
+import com.wangzan101.mika.settings.connect
+import com.wangzan101.mika.settings.providerHeaders
+import com.wangzan101.mika.settings.setProviderHeaders
 import com.wangzan101.mika.settings.VideoSettings
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
@@ -106,6 +112,22 @@ class BackupEngineTest {
         val out = ByteArrayOutputStream()
         engine(filesDir, prefsDir, exportCipher).export { out }
         return out.toByteArray()
+    }
+
+    @Test fun providerHeadersAreReencryptedForTheDestinationInstall() {
+        val source = tmp.newFolder()
+        val store = ProviderStore(File(source, "settings"), exportCipher)
+        val p = store.connect("Gateway", ProviderConfig.Kind.OpenAiCompat, "https://example.test/v1", "key", emptyList())
+        val headers = listOf(ProviderHttpHeader("X-Gateway", "private-value"), ProviderHttpHeader("X-Key", "{{apiKey}}", false))
+        store.setProviderHeaders(p.id, headers)
+        val archive = exportBytes(source, tmp.newFolder())
+        val target = tmp.newFolder()
+        val manifest = engine(target, tmp.newFolder(), importCipher).import(ByteArrayInputStream(archive), replace = true)
+        assertTrue(manifest.entries.any { it.path == "files/${BackupEngine.PROVIDER_HEADERS_PATH}" && it.encrypted })
+        val settings = File(target, "settings")
+        assertFalse(File(target, BackupEngine.PROVIDER_HEADERS_PATH).readText().contains("private-value"))
+        assertEquals(headers, ProviderStore(settings, importCipher).providerHeaders(p.id))
+        assertTrue(ProviderStore(settings, exportCipher).providerHeaders(p.id).isEmpty())
     }
 
     @Test fun branchingA70MiBDocumentKeepsOneBackupPayloadAndRestoresBothChats() {

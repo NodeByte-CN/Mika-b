@@ -136,6 +136,7 @@ class BackupEngine(
         const val MAX_BACKUP_BYTES: Long = 128L * 1024 * 1024
         private const val MANIFEST_PATH = "manifest.json"
         internal const val PROVIDER_KEYS_PATH = "settings/provider-keys.json"
+        internal const val PROVIDER_HEADERS_PATH = "settings/provider-headers.json"
         internal const val PROVIDER_KEYS_ALIAS = "mika-provider-keys"
 
         /**
@@ -156,6 +157,7 @@ class BackupEngine(
             "telegram/account.enc" to "mika-telegram-account",
             "discord/account.enc" to "mika-discord-account",
             "slack/account.enc" to "mika-slack-account",
+            "settings/skydive.bin" to "mika-skydive-account",
         )
 
         /**
@@ -247,8 +249,8 @@ class BackupEngine(
                 throw BackupException("Could not read ${file.name}: ${e.message}")
             }
             when {
-                rel == PROVIDER_KEYS_PATH -> {
-                    val (plain, skipped) = decryptProviderKeys(bytes)
+                rel == PROVIDER_KEYS_PATH || rel == PROVIDER_HEADERS_PATH -> {
+                    val (plain, skipped) = decryptProviderKeys(bytes, rel)
                     skippedProviderKeys += skipped
                     payloads += zipPath to plain
                     charge(plain.size.toLong(), zipPath)
@@ -363,9 +365,10 @@ class BackupEngine(
                         ?: throw BackupException("Backup is missing ${info.path}")
                     val target = targets.getValue(info.path)
                     val out: ByteArray = when {
-                        info.path.removePrefix("files/") == PROVIDER_KEYS_PATH -> {
+                        info.path.removePrefix("files/") == PROVIDER_KEYS_PATH ||
+                            info.path.removePrefix("files/") == PROVIDER_HEADERS_PATH -> {
                             val alias = info.alias ?: PROVIDER_KEYS_ALIAS
-                            encryptProviderKeys(bytes, alias)
+                            encryptProviderKeys(bytes, alias, info.path.removePrefix("files/"))
                         }
                         // Prefs files go before the generic encrypted branch: their entries carry
                         // no single alias (each decrypted key has its own, in manifest.decryptedPrefs).
@@ -442,7 +445,8 @@ class BackupEngine(
             else -> runCatching {
                 val local = target.readBytes()
                 when {
-                    info.path.removePrefix("files/") == PROVIDER_KEYS_PATH -> decryptProviderKeys(local).first
+                    info.path.removePrefix("files/") == PROVIDER_KEYS_PATH ||
+                        info.path.removePrefix("files/") == PROVIDER_HEADERS_PATH -> decryptProviderKeys(local, info.path.removePrefix("files/")).first
                     info.encrypted -> cipherFor(info.alias!!).decrypt(local)
                     else -> local
                 }
@@ -488,12 +492,12 @@ class BackupEngine(
         }
     }
 
-    /** provider-keys.json: JSON map providerId -> base64(ciphertext). Returns plaintext JSON + skipped ids. */
-    private fun decryptProviderKeys(bytes: ByteArray): Pair<ByteArray, List<String>> {
+    /** Provider secrets: JSON map providerId -> base64(ciphertext). Returns plaintext JSON + skipped ids. */
+    private fun decryptProviderKeys(bytes: ByteArray, fileName: String): Pair<ByteArray, List<String>> {
         val root = try {
             json.decodeFromString<JsonObject>(String(bytes, Charsets.UTF_8))
-        } catch (e: Exception) {
-            throw BackupException("provider-keys.json is not valid JSON: ${e.message}")
+        } catch (_: Exception) {
+            throw BackupException("$fileName is not valid JSON")
         }
         val cipher = cipherFor(PROVIDER_KEYS_ALIAS)
         val skipped = mutableListOf<String>()
@@ -508,12 +512,12 @@ class BackupEngine(
         return json.encodeToString(plain).toByteArray(Charsets.UTF_8) to skipped
     }
 
-    /** Re-encrypt a plaintext provider-keys.json (as written by [decryptProviderKeys]) for this install. */
-    private fun encryptProviderKeys(bytes: ByteArray, alias: String): ByteArray {
+    /** Re-encrypt a plaintext provider secret map (as written by [decryptProviderKeys]) for this install. */
+    private fun encryptProviderKeys(bytes: ByteArray, alias: String, fileName: String): ByteArray {
         val root = try {
             json.decodeFromString<JsonObject>(String(bytes, Charsets.UTF_8))
-        } catch (e: Exception) {
-            throw BackupException("provider-keys.json in the backup is not valid JSON: ${e.message}")
+        } catch (_: Exception) {
+            throw BackupException("$fileName in the backup is not valid JSON")
         }
         val cipher = cipherFor(alias)
         val encrypted = buildJsonObject {

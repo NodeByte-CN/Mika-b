@@ -194,11 +194,9 @@ class OpenAiCompatModel(
             }
         }
         return Request.Builder().url(endpoint)
-            .withHeaders(headers)
             .header("Accept", if (stream) "text/event-stream" else "application/json")
-            .apply { if (!key.isNullOrEmpty()) headerOrReject("Authorization", "Bearer $key") }
             .postInference(InferenceProtocol.Chat, payload)
-            .build()
+            .build().withHeaders(headers, key)
     }
 
     /**

@@ -82,10 +82,8 @@ class OpenAiImagesModel(
             openAiSize(request.aspect)?.let { put("size", it) }
         }
         return Request.Builder().url("$root/images/generations")
-            .withHeaders(headers)
-            .apply { if (!key.isNullOrEmpty()) headerOrReject("Authorization", "Bearer $key") }
             .postInference(InferenceProtocol.Chat, payload)
-            .build()
+            .build().withHeaders(headers, key)
     }
 
     private fun editRequest(request: ImageRequest, key: String?): Request {
@@ -100,10 +98,8 @@ class OpenAiImagesModel(
             body.addFormDataPart(field, "reference-${i + 1}.${extensionOf(ref.mime)}", ref.bytes.toRequestBody(type))
         }
         return Request.Builder().url("$root/images/edits")
-            .withHeaders(headers)
-            .apply { if (!key.isNullOrEmpty()) headerOrReject("Authorization", "Bearer $key") }
             .post(body.build())
-            .build()
+            .build().withHeaders(headers, key)
     }
 
     /** OpenAI 的尺寸枚举；标准三档。比例不在表里的模型能力里本来就不会有。 */

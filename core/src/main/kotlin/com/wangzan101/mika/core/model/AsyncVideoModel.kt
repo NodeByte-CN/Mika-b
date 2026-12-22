@@ -131,12 +131,11 @@ abstract class AsyncVideoModel(
     // ---- 各家共用的小工具 ----
 
     protected fun post(url: String, key: String, body: JsonObject, extra: Map<String, String> = emptyMap()): Request =
-        Request.Builder().url(url).withHeaders(endpoint.headers).apply { extra.forEach { (k, v) -> header(k, v) } }
-            .headerOrReject("Authorization", "Bearer $key")
-            .post(body.toString().toRequestBody(JSON_TYPE)).build()
+        Request.Builder().url(url).apply { extra.forEach { (k, v) -> header(k, v) } }
+            .post(body.toString().toRequestBody(JSON_TYPE)).build().withHeaders(endpoint.headers, key)
 
     protected fun get(url: String, key: String): Request =
-        Request.Builder().url(url).withHeaders(endpoint.headers).headerOrReject("Authorization", "Bearer $key").get().build()
+        Request.Builder().url(url).get().build().withHeaders(endpoint.headers, key)
 
     protected fun VideoRequest.firstFrameDataUrl(): String? = firstFrame?.let {
         "data:${(firstFrameMime ?: "image/jpeg").lowercase()};base64,${Base64.getEncoder().encodeToString(it)}"

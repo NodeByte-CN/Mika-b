@@ -1,5 +1,6 @@
 package com.wangzan101.mika.settings
 
+import com.wangzan101.mika.core.model.ProviderRequestHeaders
 import com.wangzan101.mika.core.agent.GroupPool
 import com.wangzan101.mika.core.agent.PoolMember
 import com.wangzan101.mika.core.agent.RetryingChatModel
@@ -217,8 +218,9 @@ fun ProviderStore.modelForRoleConfig(
         compactionEveryRounds = TEMP_COMPACTION_EVERY_ROUNDS,
     ))
     val effort = roleEffort?.takeIf { ReasoningOptions.of(configured, listed)?.levels?.contains(it) == true }
-    return modelFactory(configured, apiKey(raw.id), listed?.endpoint, ClientSetup(
-        headers(p?.sessionHeader, session), reasoningEffort = effort, thinkingTypes = listed?.thinkingTypes,
+    val key = apiKey(raw.id)
+    return modelFactory(configured, key, listed?.endpoint, ClientSetup(
+        headers(p?.sessionHeader, session, p?.id), reasoningEffort = effort, thinkingTypes = listed?.thinkingTypes,
         readTimeoutSeconds = settings?.readTimeoutSeconds,
         serviceTier = p?.requestedServiceTier(raw.model, listed?.endpoint),
         promptCacheKey = session.id,
@@ -271,10 +273,19 @@ fun ProviderStore.lightFallbackChain(
 fun ProviderStore.mainProviderId(mainOverride: ModelChoice? = null): String? =
     configFor(ModelRole.Main, effectiveRoles(mainOverride))?.providerId
 
-internal fun ProviderStore.headers(sessionHeader: String?, session: ModelSession) = ClientHeaders.of(userAgent, sessionHeader, session)
+internal fun ProviderStore.headers(
+    sessionHeader: String?, session: ModelSession, providerId: String? = null,
+): Map<String, String> {
+    val defaults = ClientHeaders.of(userAgent, sessionHeader, session)
+    val provider = providerId?.let(::provider) ?: return defaults
+    val custom = ProviderHttpHeaders.templates(
+        providerHeaders(provider.id), allowApiKey = provider.kind in ProviderConfig.Kind.withApiKey,
+    )
+    return if (custom.isEmpty()) defaults else ProviderRequestHeaders(provider.baseUrl, defaults, custom)
+}
 
-/** 不属于任何对话的请求(如语音转写)给这家带的头:客户端标识,声明了会话头的用新的会话号。 */
-fun ProviderStore.clientHeaders(p: Provider): Map<String, String> = headers(p.sessionHeader, ModelSession.fresh())
+/** Keep templates intact until the request has selected one key from the pool. */
+fun ProviderStore.clientHeaders(p: Provider): Map<String, String> = headers(p.sessionHeader, ModelSession.fresh(), p.id)
 
 /** 模型单独指定了接口的,按它的协议选适配器、用它的地址;否则按配置的接口类型和地址。Key 都用服务商的。 */
 /**

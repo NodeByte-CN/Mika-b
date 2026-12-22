@@ -1,5 +1,6 @@
 package com.wangzan101.mika.calls
 
+import com.wangzan101.mika.core.model.withHeaders
 import com.wangzan101.mika.core.model.Pcm16
 import com.wangzan101.mika.calls.VolcRealtimeProtocol.string
 import java.io.IOException
@@ -32,7 +33,10 @@ import okhttp3.WebSocket
 import okhttp3.WebSocketListener
 import okio.ByteString
 
-class VolcRealtimeCredentials(apiKey: String = "", appId: String = "", accessKey: String = "") {
+class VolcRealtimeCredentials(
+    apiKey: String = "", appId: String = "", accessKey: String = "",
+    internal val headers: Map<String, String> = emptyMap(),
+) {
     internal val apiKey = apiKey.trim()
     internal val appId = appId.trim()
     internal val accessKey = accessKey.trim()
@@ -59,7 +63,7 @@ class VolcRealtimeCredentials(apiKey: String = "", appId: String = "", accessKey
 /** The error text intentionally excludes credentials, response bodies, and transcripts. */
 class VolcRealtimeException internal constructor(val kind: Kind, val code: Long? = null) :
     IOException("Realtime voice: ${kind.name.lowercase()}${code?.let { " ($it)" }.orEmpty()}") {
-    enum class Kind { AUTH, RATE_LIMITED, TIMEOUT, NETWORK, PROTOCOL, PROVIDER, BACKPRESSURE }
+    enum class Kind { AUTH, MODEL_UNAVAILABLE, RATE_LIMITED, TIMEOUT, NETWORK, PROTOCOL, PROVIDER, BACKPRESSURE }
 }
 
 sealed interface VolcRealtimeEvent {
@@ -118,8 +122,11 @@ class VolcRealtimeClient internal constructor(
             OpenAiCallProtocol.url(endpoint, config.model)
         } else null
         val request = if (openAiUrl != null) {
-            Request.Builder().url(openAiUrl).header("Authorization", "Bearer " + credentials.apiKey).build()
-        } else Request.Builder().url(endpoint).apply { credentials.applyHeaders(this) }.build()
+            Request.Builder().url(openAiUrl).build().withHeaders(credentials.headers, credentials.apiKey)
+        } else {
+            Request.Builder().url(endpoint).apply { credentials.applyHeaders(this) }.build()
+                .withHeaders(credentials.headers, credentials.apiKey, authHeader = null)
+        }
         val transcription = openAiUrl?.let(OpenAiCallProtocol::transcriptionModel)
         val session = VolcRealtimeSession(config, closeTimeoutMs, noticeMatchTimeoutMs, transcription)
         // Self-hosted servers (LocalAI) load their models before session.created.

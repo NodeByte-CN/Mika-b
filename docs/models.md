@@ -99,7 +99,7 @@ Mika 不带模型，用你自己选的模型服务商：填一把 API Key，或�
 | 腾讯云 | 识别（含 8k 电话音质）、朗读 | SecretId、SecretKey |
 | 讯飞 | 识别、朗读 | App ID、API Key、APISecret |
 | OpenAI | 识别、朗读、实时通话 | API Key |
-| Google Gemini | 识别、朗读 | API Key |
+| Google Gemini | 识别、朗读、实时通话 | API Key |
 | Azure Speech | 识别、朗读 | API Key，地域（如 eastasia） |
 | ElevenLabs | 识别、朗读 | API Key |
 | Deepgram | 识别、朗读 | API Key |

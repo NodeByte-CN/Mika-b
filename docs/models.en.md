@@ -99,7 +99,7 @@ Accounts for voice input, reading replies aloud and voice calls are added under 
 | Tencent Cloud | Speech input (including 8k phone audio), read aloud | SecretId, SecretKey |
 | iFlytek | Speech input, read aloud | App ID, API key, APISecret |
 | OpenAI | Speech input, read aloud, realtime calls | API key |
-| Google Gemini | Speech input, read aloud | API key |
+| Google Gemini | Speech input, read aloud, realtime calls | API key |
 | Azure Speech | Speech input, read aloud | API key, region (such as eastasia) |
 | ElevenLabs | Speech input, read aloud | API key |
 | Deepgram | Speech input, read aloud | API key |

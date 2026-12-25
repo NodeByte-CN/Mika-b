@@ -1,6 +1,6 @@
 package com.wangzan101.mika.voice.vendors
 
-import com.wangzan101.mika.calls.VolcRealtimeEvent
+import com.wangzan101.mika.calls.RealtimeEvent
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
@@ -32,15 +32,15 @@ class GeminiLiveCallIdsTest {
     private suspend fun TestScope.firstFallbackCallId(): String {
         val session = GeminiLiveSession("gemini-3.8-live", "Kore", "sys", emptyList())
         val socket = FakeSocket()
-        val received = mutableListOf<VolcRealtimeEvent>()
+        val received = mutableListOf<RealtimeEvent>()
         val collecting = backgroundScope.launch { session.events.collect { received += it } }
         val opened = Response.Builder().request(socket.request()).protocol(Protocol.HTTP_1_1).code(101).message("").build()
         session.listener.onOpen(socket, opened)
         session.listener.onMessage(socket, """{"setupComplete":{}}""")
         session.listener.onMessage(socket, """{"toolCall":{"functionCalls":[{"name":"desk_read","args":{}}]}}""")
         val call = withTimeout(5_000) {
-            while (received.none { it is VolcRealtimeEvent.FunctionCall }) delay(10)
-            received.first { it is VolcRealtimeEvent.FunctionCall } as VolcRealtimeEvent.FunctionCall
+            while (received.none { it is RealtimeEvent.FunctionCall }) delay(10)
+            received.first { it is RealtimeEvent.FunctionCall } as RealtimeEvent.FunctionCall
         }
         session.close()
         collecting.cancel()

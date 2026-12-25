@@ -1,6 +1,6 @@
 package com.wangzan101.mika.voice.vendors
 
-import com.wangzan101.mika.calls.VolcRealtimeEvent
+import com.wangzan101.mika.calls.RealtimeEvent
 import java.util.Base64
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlinx.coroutines.cancelAndJoin
@@ -50,7 +50,7 @@ class GeminiLiveCueTest {
     private class Live {
         val session = GeminiLiveSession("gemini-3.8-live", "Kore", "sys", emptyList())
         val socket = RecordingWebSocket()
-        val events = CopyOnWriteArrayList<VolcRealtimeEvent>()
+        val events = CopyOnWriteArrayList<RealtimeEvent>()
 
         suspend fun open(collector: kotlinx.coroutines.CoroutineScope) {
             val response = Response.Builder().request(socket.request()).protocol(Protocol.HTTP_1_1).code(101).message("").build()

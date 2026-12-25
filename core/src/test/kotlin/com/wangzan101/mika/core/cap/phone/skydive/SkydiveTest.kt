@@ -71,6 +71,22 @@ class SkydiveTest {
         ), screen.calls)
     }
 
+    /** 滚动在屏上没有位移(光标在画面边上还往外滚、位移不到一个屏幕像素)时不发任何动作,回执说没滚动;绝不变成点击。 */
+    @Test fun scrollWithNowhereToGoSendsNothing() = runBlocking {
+        val screen = FakeScreen()
+        val d = SkydiveDriver(screen, 540, 1200, 1080, 2400)
+        fun at(v: Double) = Coord(v, false)
+        // Scroll(dx, dy, x, y):四条边各往外滚,再加一次不到一个屏幕像素的滚动
+        listOf(
+            Command.Scroll(null, at(300.0), at(270.0), at(0.0)),
+            Command.Scroll(null, at(-300.0), at(270.0), at(1199.0)),
+            Command.Scroll(at(300.0), null, at(0.0), at(600.0)),
+            Command.Scroll(at(-300.0), null, at(539.0), at(600.0)),
+            Command.Scroll(null, at(0.1), at(270.0), at(600.0)),
+        ).forEach { assertEquals(SkydiveDriver.NO_MOVEMENT, d.execute(it)) }
+        assertEquals(emptyList<String>(), screen.calls)
+    }
+
     /** 滑动不甩:按距离定时长、越到终点越慢,终点停够 HOLD_MS 再抬手;一笔不超过 32 个点。 */
     @Test fun strokesSettleBeforeLift() {
         for (dist in listOf(80, 600, 2000)) {

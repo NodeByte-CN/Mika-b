@@ -1,5 +1,6 @@
 package com.wangzan101.mika.core.cap.phone.skydive
 
+import com.wangzan101.mika.core.model.takeWhole
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -144,7 +145,7 @@ class SkydiveLive(
                     )
                     if (finished && !paused && !stopped) finishedTurn()
                 }
-                is Inbound.Said -> _said.value = ev.text.take(300)
+                is Inbound.Said -> _said.value = ev.text.takeWhole(300)
                 is Inbound.Ended -> {
                     if (_state.value !is State.Ended) end(ev.end, ev.detail)
                     return
@@ -178,7 +179,7 @@ class SkydiveLive(
         is Command.Click -> Step(Step.Kind.Tap)
         is Command.Drag -> Step(Step.Kind.Swipe)
         is Command.Scroll -> Step(Step.Kind.Scroll)
-        is Command.Text -> Step(Step.Kind.Type, c.text.take(40))
+        is Command.Text -> Step(Step.Kind.Type, c.text.takeWhole(40))
         is Command.Press -> Step(Step.Kind.Key, c.key)
         is Command.Hotkey -> Step(Step.Kind.Key, c.name)
         is Command.Key -> Step(Step.Kind.Key, c.name)

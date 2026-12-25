@@ -1,5 +1,6 @@
 package com.wangzan101.mika.core.cap.phone
 
+import com.wangzan101.mika.core.model.takeWhole
 import com.wangzan101.mika.core.screen.uistate.ScreenSnapshot
 import com.wangzan101.mika.core.screen.uistate.UiTreeNode
 import kotlinx.serialization.json.JsonArray
@@ -43,7 +44,7 @@ internal object PhoneAutomationEngine {
                 }
             }
             val next = (parents + listOfNotNull(node.text.takeUnless { node.secret }, node.description, node.resourceId)
-                .firstOrNull { it.isNotBlank() }?.take(100).orEmpty()).filter(String::isNotBlank).takeLast(8)
+                .firstOrNull { it.isNotBlank() }?.takeWhole(100).orEmpty()).filter(String::isNotBlank).takeLast(8)
             node.children.forEach { visit(it, next, clickRef, editRef) }
         }
         screen.windows.forEach { window -> window.nodes.forEach { visit(it, listOfNotNull(window.title, window.packageName), null, null) } }

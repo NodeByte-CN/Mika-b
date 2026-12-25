@@ -1,5 +1,6 @@
 package com.wangzan101.mika.core.cap.phone.skydive
 
+import com.wangzan101.mika.core.model.takeWhole
 import com.wangzan101.mika.core.screen.uistate.ActionResult
 import com.wangzan101.mika.core.screen.uistate.ScreenPort
 import kotlinx.coroutines.CancellationException
@@ -50,7 +51,7 @@ internal class SkydiveConnection private constructor(
             is ServerEvent.Commands -> Inbound.Commands(ev.commands)
             is ServerEvent.Error -> {
                 if (ev.code in QUOTA_ERRORS) {
-                    Inbound.Ended(SkydiveEnd.Failed, listOfNotNull(ev.code, ev.message).joinToString(": ").take(300))
+                    Inbound.Ended(SkydiveEnd.Failed, listOfNotNull(ev.code, ev.message).joinToString(": ").takeWhole(300))
                 } else {
                     otherEvents += "error:${ev.code}"
                     Inbound.Ignored
@@ -83,7 +84,7 @@ internal class SkydiveConnection private constructor(
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    "error_${e.javaClass.simpleName}".take(60)
+                    "error_${e.javaClass.simpleName}".takeWhole(60)
                 }.also { after(p.command, it) }
             }
             CommandResult(p.id, code == null, now(), code)

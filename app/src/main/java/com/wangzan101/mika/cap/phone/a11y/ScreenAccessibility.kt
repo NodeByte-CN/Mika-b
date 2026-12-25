@@ -1,5 +1,7 @@
 package com.wangzan101.mika.cap.phone.a11y
 
+import com.wangzan101.mika.core.model.takeWhole
+import com.wangzan101.mika.device.HomeApps
 import com.wangzan101.mika.device.SystemPackages
 import com.wangzan101.mika.diag.MikaLog
 import android.accessibilityservice.AccessibilityService
@@ -107,13 +109,8 @@ open class ScreenAccessibility : AccessibilityService() {
     private val gestureWindows = GestureWindows()
 
     /** 主屏上点了会开出 App 的地方所在的包:系统界面(通知栏)和桌面(含最近任务)。 */
-    private val launchSurfaces: Set<String> by lazy {
-        val home = runCatching {
-            packageManager.queryIntentActivities(android.content.Intent(android.content.Intent.ACTION_MAIN).addCategory(android.content.Intent.CATEGORY_HOME), 0)
-                .mapNotNull { it.activityInfo?.packageName }
-        }.getOrDefault(emptyList())
-        (home + SystemPackages.SYSTEM_UI).filter { it != packageName }.toSet()
-    }
+    private fun isLaunchSurface(pkg: String?): Boolean =
+        pkg != null && pkg != packageName && (pkg == SystemPackages.SYSTEM_UI || pkg in HomeApps.handlers(packageManager))
 
     /** 在用户屏幕上画浮层用的宿主(只在主线程用);服务断开时它加的窗口一起拆掉。 */
     fun overlays(): OverlayHost = overlayHost ?: OverlayHost(this).also { overlayHost = it }
@@ -163,7 +160,7 @@ open class ScreenAccessibility : AccessibilityService() {
             mainInteractions.incrementAndGet()
             // 用户在主屏上点了能开出 App 的地方(通知栏、桌面、最近任务):只有这几处开的 App 会落到焦点所在的 Mika 屏上。
             // 用户在自己的 App 里点来点去不算,不然任务这时开的 App 会被当成用户开的(挪到主屏、不静音)
-            if (event.eventType in MAIN_TAPS && event.packageName?.toString() in launchSurfaces) lastMainTapAt = android.os.SystemClock.uptimeMillis()
+            if (event.eventType in MAIN_TAPS && isLaunchSurface(event.packageName?.toString())) lastMainTapAt = android.os.SystemClock.uptimeMillis()
         }
         if (event.eventType == AccessibilityEvent.TYPE_WINDOWS_CHANGED || event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
             windowGeneration.incrementAndGet()
@@ -186,7 +183,7 @@ open class ScreenAccessibility : AccessibilityService() {
             val title = notification?.extras?.getCharSequence(Notification.EXTRA_TITLE)?.toString()
             val body = notification?.extras?.getCharSequence(Notification.EXTRA_TEXT)?.toString()
             val text = listOfNotNull(title, body).joinToString(" ").ifBlank { event.text.joinToString(" ") }
-            notifications.tryEmit(ScreenEvent("notification", event.packageName?.toString(), text.take(2_000)))
+            notifications.tryEmit(ScreenEvent("notification", event.packageName?.toString(), text.takeWhole(2_000)))
         }
         // 没人订阅就不复制、不查屏号,事件很密
         if (events.subscriptionCount.value == 0) return

@@ -113,14 +113,33 @@ internal class ScreenActions(private val screen: AndroidScreen) {
 
     suspend fun gesture(paths: List<List<Pair<Int, Int>>>, durationMs: Long): ActionResult = withContext(Dispatchers.IO) {
         if (!screen.hasDisplay) return@withContext AndroidScreen.NO_APP_OPEN
-        if (paths.isEmpty() || paths.size > 2 || paths.any { it.size < 2 || it.size > 32 }) return@withContext ActionResult.Failed("invalid_gesture")
+        if (!validPaths(paths)) return@withContext ActionResult.Failed("invalid_gesture")
         screen.verified {
             // 一根手指照着画好的路径走,按节奏排快慢;几根手指一起动的只让时长浮动一点
             if (paths.size == 1) return@verified screen.drag(paths.single(), durationMs, bow = false)
-            val valid = screen.gestureTarget(*paths.map { it.first() }.toTypedArray())
-            delay(screen.pacing.approach())
-            screen.a11y.gestureResult(screen.displayId, paths.map(screen::pathOf), screen.pacing.duration(durationMs), valid)
+            multiFinger(paths, durationMs)
         }
+    }
+
+    /**
+     * 几根手指一起动的手势只下发、不等界面也不核对:给实时操控的虚拟屏(它的动作都是直接注入,见 SkydiveStage)。
+     * 路径的限制和下发方式同 [gesture]。
+     */
+    suspend fun multiFingerNow(paths: List<List<Pair<Int, Int>>>, durationMs: Long): ActionResult = withContext(Dispatchers.IO) {
+        if (!screen.hasDisplay) return@withContext AndroidScreen.NO_APP_OPEN
+        if (!validPaths(paths)) return@withContext ActionResult.Failed("invalid_gesture")
+        screen.markEventClock()
+        if (multiFinger(paths, durationMs).sent) ActionResult.Ok() else ActionResult.Failed("action_failed")
+    }
+
+    private fun validPaths(paths: List<List<Pair<Int, Int>>>): Boolean =
+        paths.isNotEmpty() && paths.size <= 2 && paths.none { it.size < 2 || it.size > 32 }
+
+    /** 一次无障碍手势里几根手指各走各的路径。 */
+    private suspend fun multiFinger(paths: List<List<Pair<Int, Int>>>, durationMs: Long): GestureDelivery {
+        val valid = screen.gestureTarget(*paths.map { it.first() }.toTypedArray())
+        delay(screen.pacing.approach())
+        return screen.a11y.gestureResult(screen.displayId, paths.map(screen::pathOf), screen.pacing.duration(durationMs), valid)
     }
 
     suspend fun scroll(ref: String?, snapshotId: String?, down: Boolean): ActionResult = withContext(Dispatchers.IO) {
@@ -177,7 +196,9 @@ internal class ScreenActions(private val screen: AndroidScreen) {
 
     /** back 注入没生效时,点屏上可见的返回控件。认不到返回控件就返回未发出。 */
     internal suspend fun tapBackControl(clock: EventClock): GestureDelivery {
-        val c = BackAffordance.find(screen.peek().elements, screen.screenWidth, screen.screenHeight) ?: return GestureDelivery.NOT_SENT
+        // App 的界面跟系统语言排:从右往左的语言里返回键在右上角
+        val rtl = android.text.TextUtils.getLayoutDirectionFromLocale(java.util.Locale.getDefault()) == android.view.View.LAYOUT_DIRECTION_RTL
+        val c = BackAffordance.find(screen.peek().elements, screen.screenWidth, screen.screenHeight, rtl) ?: return GestureDelivery.NOT_SENT
         clock.mark()
         return screen.tapAt(c.centerX, c.centerY)
     }

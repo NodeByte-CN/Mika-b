@@ -44,7 +44,7 @@ class ContextCompressorTest {
             val model = object : ChatModel by transport {
                 override val capabilities = transport.capabilities.copy(compactionTriggerTokens = trigger)
             }
-            val caller = ModelCaller(model, toolDispatcher(FakeScreen()), null, SpeedFlags.OFF, RetryPolicy.NONE, {}, { 0 })
+            val caller = ModelCaller(model, toolDispatcher(FakeScreen()), null, RetryPolicy.NONE, {}, { 0 })
             caller.reset("")
             caller.ask(history, emptyList(), step = 1)
             return transport.requests.single()
@@ -201,7 +201,7 @@ class ContextCompressorTest {
             StopReason.ToolUse, Usage(inputTokens = 972, outputTokens = 20),
         )
         val transport = FakeModel(first, answerReply("done"), contextTokens = 32_768)
-        val caller = ModelCaller(transport, toolDispatcher(FakeScreen()), null, SpeedFlags.OFF, RetryPolicy.NONE, {}, { 0 })
+        val caller = ModelCaller(transport, toolDispatcher(FakeScreen()), null, RetryPolicy.NONE, {}, { 0 })
         caller.reset("")
         // 字符数不是 token 数:这份开局原文约 8K 字符;假服务端报 972 输入 token,旧逻辑会把增量估算压到下限 0.5。
         val opening = listOf(Message(Role.User, listOf(Part.Text("x".repeat(8_000))), Author.User))

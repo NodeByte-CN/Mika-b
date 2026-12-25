@@ -30,7 +30,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-class VolcRealtimeClientTest {
+class RealtimeDialogueClientTest {
     @Test fun fullDuplexWaitsForSessionAckAndSuppressesInterruptedPcm() = runBlocking {
         withServer { server, http ->
             val messages = Channel<JsonObject>(16)
@@ -49,7 +49,7 @@ class VolcRealtimeClientTest {
                 override fun onClosed(webSocket: WebSocket, code: Int, reason: String) { protocolClosed.complete(Unit) }
             }))
             val transport = transport(server, http)
-            val connect = async { transport.connect(VolcRealtimeCredentials(apiKey = "test-key"), VolcRealtimeConfig("Mika speaks plainly.")) }
+            val connect = async { transport.connect(RealtimeCredentials(apiKey = "test-key"), RealtimeSessionConfig("Mika speaks plainly.")) }
             val socket = withTimeout(3_000) { serverSocket.await() }
             val create = withTimeout(3_000) { messages.receive() }
             assertEquals("session.create", create.type)
@@ -75,7 +75,7 @@ class VolcRealtimeClientTest {
 
             socket.send("""{"type":"session.created","session":{"id":"mock-dialog"}}""")
             val session = withTimeout(3_000) { connect.await() }
-            val observed = Channel<VolcRealtimeEvent>(32)
+            val observed = Channel<RealtimeEvent>(32)
             val collect = async { session.events.collect { observed.send(it) } }
 
             val config = CallConfig(greeting = "你好")
@@ -83,9 +83,9 @@ class VolcRealtimeClientTest {
             val greet = withTimeout(3_000) { messages.receive() }
             assertEquals("speech_text_buffer.commit", greet.type)
             assertEquals("你好", greet.getValue("text").jsonPrimitive.content)
-            val pcm = ByteArray(VolcRealtimeClient.INPUT_CHUNK_BYTES + 4) { it.toByte() }
+            val pcm = ByteArray(RealtimeAudioFormat.INPUT_CHUNK_BYTES + 4) { it.toByte() }
             assertFalse(session.sendPcm16(pcm, 3))
-            assertTrue(session.sendPcm16(pcm, VolcRealtimeClient.INPUT_CHUNK_BYTES))
+            assertTrue(session.sendPcm16(pcm, RealtimeAudioFormat.INPUT_CHUNK_BYTES))
             val mic = withTimeout(3_000) { messages.receive() }
             assertEquals("input_audio_buffer.append", mic.type)
             assertArrayEquals(pcm.copyOf(640), Base64.getDecoder().decode(mic.getValue("audio").jsonPrimitive.content))
@@ -114,19 +114,19 @@ class VolcRealtimeClientTest {
                 """{"type":"response.canceled"}""",
             ).forEach { assertTrue(socket.send(it)) }
             withTimeout(3_000) {
-                assertEquals(VolcRealtimeEvent.AssistantAudioStarted, observed.receive())
-                assertArrayEquals(byteArrayOf(1, 2), (observed.receive() as VolcRealtimeEvent.Audio).pcm)
-                assertEquals(VolcRealtimeEvent.UserSpeaking, observed.receive())
-                assertEquals(VolcRealtimeEvent.UserTranscript("你好", false), observed.receive())
-                assertEquals(VolcRealtimeEvent.UserTranscript("你好呀", false), observed.receive())
-                assertEquals(VolcRealtimeEvent.UserTranscript("你好呀。", true), observed.receive())
-                assertEquals(VolcRealtimeEvent.UserSpeechEnded, observed.receive())
-                assertEquals(VolcRealtimeEvent.AssistantAudioStarted, observed.receive())
-                assertArrayEquals(byteArrayOf(3, 4), (observed.receive() as VolcRealtimeEvent.Audio).pcm)
-                assertEquals(VolcRealtimeEvent.AssistantTranscript("您好"), observed.receive())
-                assertEquals(VolcRealtimeEvent.AssistantTextEnded, observed.receive())
-                assertEquals(VolcRealtimeEvent.AssistantAudioEnded, observed.receive())
-                assertEquals(VolcRealtimeEvent.AssistantInterrupted, observed.receive())
+                assertEquals(RealtimeEvent.AssistantAudioStarted, observed.receive())
+                assertArrayEquals(byteArrayOf(1, 2), (observed.receive() as RealtimeEvent.Audio).pcm)
+                assertEquals(RealtimeEvent.UserSpeaking, observed.receive())
+                assertEquals(RealtimeEvent.UserTranscript("你好", false), observed.receive())
+                assertEquals(RealtimeEvent.UserTranscript("你好呀", false), observed.receive())
+                assertEquals(RealtimeEvent.UserTranscript("你好呀。", true), observed.receive())
+                assertEquals(RealtimeEvent.UserSpeechEnded, observed.receive())
+                assertEquals(RealtimeEvent.AssistantAudioStarted, observed.receive())
+                assertArrayEquals(byteArrayOf(3, 4), (observed.receive() as RealtimeEvent.Audio).pcm)
+                assertEquals(RealtimeEvent.AssistantTranscript("您好"), observed.receive())
+                assertEquals(RealtimeEvent.AssistantTextEnded, observed.receive())
+                assertEquals(RealtimeEvent.AssistantAudioEnded, observed.receive())
+                assertEquals(RealtimeEvent.AssistantInterrupted, observed.receive())
             }
 
             session.close()
@@ -137,7 +137,7 @@ class VolcRealtimeClientTest {
                 assertEquals("session.close", messages.receive().type)
                 protocolClosed.await()
                 session.awaitClosed()
-                assertEquals(VolcRealtimeEvent.Closed, observed.receive())
+                assertEquals(RealtimeEvent.Closed, observed.receive())
                 collect.await()
             }
             assertTrue(messages.tryReceive().isFailure)
@@ -175,21 +175,21 @@ class VolcRealtimeClientTest {
                 }
             }))
             val expected = listOf(
-                VolcRealtimeEvent.UserTranscript("再见", isFinal = false),
-                VolcRealtimeEvent.InputAudioCommitted,
-                VolcRealtimeEvent.UserTranscript("再见", isFinal = true),
-                VolcRealtimeEvent.UserSpeechEnded,
-                VolcRealtimeEvent.UserTranscript(longText.take(limit), isFinal = true, isCompleteFinal = false),
-                VolcRealtimeEvent.UserSpeechEnded,
-                VolcRealtimeEvent.UserSpeechEnded,
-                VolcRealtimeEvent.UserTranscriptionEmpty,
-                VolcRealtimeEvent.UserTranscript("再见", isFinal = false),
-                VolcRealtimeEvent.UserSpeechEnded,
-                VolcRealtimeEvent.UserTranscriptionFailed,
-                VolcRealtimeEvent.UserTranscript("再见", isFinal = true),
-                VolcRealtimeEvent.UserSpeechEnded,
+                RealtimeEvent.UserTranscript("再见", isFinal = false),
+                RealtimeEvent.InputAudioCommitted,
+                RealtimeEvent.UserTranscript("再见", isFinal = true),
+                RealtimeEvent.UserSpeechEnded,
+                RealtimeEvent.UserTranscript(longText.take(limit), isFinal = true, isCompleteFinal = false),
+                RealtimeEvent.UserSpeechEnded,
+                RealtimeEvent.UserSpeechEnded,
+                RealtimeEvent.UserTranscriptionEmpty,
+                RealtimeEvent.UserTranscript("再见", isFinal = false),
+                RealtimeEvent.UserSpeechEnded,
+                RealtimeEvent.UserTranscriptionFailed,
+                RealtimeEvent.UserTranscript("再见", isFinal = true),
+                RealtimeEvent.UserSpeechEnded,
             )
-            val session = transport(server, http).connect(VolcRealtimeCredentials(apiKey = "test-key"))
+            val session = transport(server, http).connect(RealtimeCredentials(apiKey = "test-key"))
             try {
                 assertEquals(expected, withTimeout(3_000) { session.events.take(expected.size).toList() })
             } finally {
@@ -214,7 +214,7 @@ class VolcRealtimeClientTest {
                 }
             }))
             val session = transport(server, http, closeTimeoutMs = 250).connect(
-                VolcRealtimeCredentials(appId = "test-app", accessKey = "test-token"),
+                RealtimeCredentials(appId = "test-app", accessKey = "test-token"),
             )
             val request = server.takeRequest(3, TimeUnit.SECONDS)!!
             assertEquals("test-app", request.getHeader("X-Api-App-Id"))
@@ -227,7 +227,7 @@ class VolcRealtimeClientTest {
             withTimeout(2_000) {
                 closeSent.await()
                 session.awaitClosed()
-                assertEquals(listOf(VolcRealtimeEvent.Closed), session.events.toList())
+                assertEquals(listOf(RealtimeEvent.Closed), session.events.toList())
             }
             assertEquals(1, server.requestCount)
         }
@@ -235,11 +235,11 @@ class VolcRealtimeClientTest {
 
     @Test fun providerErrorsAreRedactedAndHandshakeTimeoutNeverRetries() = runBlocking {
         withServer { server, http ->
-            val credentials = VolcRealtimeCredentials(apiKey = "test-private-key", appId = "test-private-app", accessKey = "test-private-token")
+            val credentials = RealtimeCredentials(apiKey = "test-private-key", appId = "test-private-app", accessKey = "test-private-token")
             assertFalse(credentials.toString().contains("test-private"))
             server.enqueue(MockResponse().setResponseCode(403).setBody("test-private-upstream"))
-            val rejected = runCatching { transport(server, http).connect(credentials) }.exceptionOrNull() as VolcRealtimeException
-            assertEquals(VolcRealtimeException.Kind.AUTH, rejected.kind)
+            val rejected = runCatching { transport(server, http).connect(credentials) }.exceptionOrNull() as RealtimeException
+            assertEquals(RealtimeException.Kind.AUTH, rejected.kind)
             assertEquals(403L, rejected.code)
             assertFalse(rejected.toString().contains("test-private"))
             val rejectedRequest = server.takeRequest(3, TimeUnit.SECONDS)!!
@@ -249,8 +249,8 @@ class VolcRealtimeClientTest {
             server.enqueue(MockResponse().withWebSocketUpgrade(object : WebSocketListener() {}))
             val timedOut = runCatching {
                 transport(server, http, connectTimeoutMs = 250).connect(credentials)
-            }.exceptionOrNull() as VolcRealtimeException
-            assertEquals(VolcRealtimeException.Kind.TIMEOUT, timedOut.kind)
+            }.exceptionOrNull() as RealtimeException
+            assertEquals(RealtimeException.Kind.TIMEOUT, timedOut.kind)
             assertEquals(2, server.requestCount)
         }
     }
@@ -260,8 +260,8 @@ class VolcRealtimeClientTest {
             MockWebServer().use { other ->
                 server.enqueue(MockResponse().setResponseCode(307).setHeader("Location", other.url("/other")))
                 val failure = runCatching {
-                    transport(server, http).connect(VolcRealtimeCredentials(apiKey = "test-key"))
-                }.exceptionOrNull() as VolcRealtimeException
+                    transport(server, http).connect(RealtimeCredentials(apiKey = "test-key"))
+                }.exceptionOrNull() as RealtimeException
                 assertEquals(307L, failure.code)
                 assertEquals(0, other.requestCount)
                 assertEquals(1, server.requestCount)
@@ -281,10 +281,10 @@ class VolcRealtimeClientTest {
                     }
                 }
             }))
-            val session = transport(server, http).connect(VolcRealtimeCredentials(apiKey = "test-key"))
+            val session = transport(server, http).connect(RealtimeCredentials(apiKey = "test-key"))
             withTimeout(3_000) { session.awaitClosed() }
-            val terminal = withTimeout(3_000) { session.events.toList().single() } as VolcRealtimeEvent.Failed
-            assertEquals(VolcRealtimeException.Kind.BACKPRESSURE, terminal.error.kind)
+            val terminal = withTimeout(3_000) { session.events.toList().single() } as RealtimeEvent.Failed
+            assertEquals(RealtimeException.Kind.BACKPRESSURE, terminal.error.kind)
             assertFalse(session.sendPcm16(ByteArray(640)))
             assertEquals(1, server.requestCount)
         }
@@ -305,11 +305,11 @@ class VolcRealtimeClientTest {
             """{"type":"response.output_text.delta","delta":"好"}""",
             """{"type":"response.output_text.delta","delta":"好"}""",
         ))
-        val transcripts = observed.filterIsInstance<VolcRealtimeEvent.UserTranscript>()
+        val transcripts = observed.filterIsInstance<RealtimeEvent.UserTranscript>()
         assertEquals(listOf("问", "问明天", "问明天几点开门", "问后天几点开门，不要不要预约"),
             transcripts.filterNot { it.isFinal }.map { it.text })
-        assertEquals(VolcRealtimeEvent.UserTranscript("问后天几点开门，不要不要预约", true), transcripts.last())
-        assertEquals(listOf("好", "好"), observed.filterIsInstance<VolcRealtimeEvent.AssistantTranscript>().map { it.delta })
+        assertEquals(RealtimeEvent.UserTranscript("问后天几点开门，不要不要预约", true), transcripts.last())
+        assertEquals(listOf("好", "好"), observed.filterIsInstance<RealtimeEvent.AssistantTranscript>().map { it.delta })
     }
 
     @Test fun asrUsesExpectedTextFieldPriorityAndCompletedPayload() = runBlocking {
@@ -321,8 +321,8 @@ class VolcRealtimeClientTest {
             """{"type":"conversation.item.input_audio_transcription.completed","delta":"最终完整定稿"}""",
         ))
         assertEquals(listOf("完整快照", "修改后的快照", "最终快照", "最终完整定稿"),
-            observed.filterIsInstance<VolcRealtimeEvent.UserTranscript>().map { it.text })
-        assertTrue(observed.filterIsInstance<VolcRealtimeEvent.UserTranscript>().last().isCompleteFinal)
+            observed.filterIsInstance<RealtimeEvent.UserTranscript>().map { it.text })
+        assertTrue(observed.filterIsInstance<RealtimeEvent.UserTranscript>().last().isCompleteFinal)
     }
 
     @Test fun completedEventCannotAuthorizeTruncatedSnapshotOrExplicitlyBlankFinal() = runBlocking {
@@ -335,7 +335,7 @@ class VolcRealtimeClientTest {
             """{"type":"conversation.item.input_audio_transcription.delta","item_id":"blank","delta":"我说完了，你去打"}""",
             """{"type":"conversation.item.input_audio_transcription.completed","item_id":"blank","text":" "}""",
         ))
-        val finals = observed.filterIsInstance<VolcRealtimeEvent.UserTranscript>().filter { it.isFinal }
+        val finals = observed.filterIsInstance<RealtimeEvent.UserTranscript>().filter { it.isFinal }
         assertEquals(2, finals.size)
         assertEquals(16_384, finals.first().text.length)
         assertTrue(finals.none { it.isCompleteFinal })
@@ -350,7 +350,7 @@ class VolcRealtimeClientTest {
             """{"type":"conversation.item.input_audio_transcription.completed","item_id":"old"}""",
             """{"type":"conversation.item.input_audio_transcription.completed","item_id":"current"}""",
         ))
-        val transcripts = observed.filterIsInstance<VolcRealtimeEvent.UserTranscript>()
+        val transcripts = observed.filterIsInstance<RealtimeEvent.UserTranscript>()
         assertFalse(transcripts.first().isFinal)
         val finals = transcripts.filter { it.isFinal }
         assertTrue(finals.all { it.isCompleteFinal })
@@ -370,9 +370,9 @@ class VolcRealtimeClientTest {
             """{"type":"conversation.item.input_audio_transcription.delta","item_id":"u2","delta":"第二句继续"}""",
             """{"type":"conversation.item.input_audio_transcription.completed","item_id":"u2"}""",
         ))
-        assertEquals(listOf("第一句完成", "第二句继续"), observed.filterIsInstance<VolcRealtimeEvent.UserTranscript>().filter { it.isFinal }.map { it.text })
-        assertEquals(1, observed.count { it == VolcRealtimeEvent.UserSpeechEnded })
-        assertEquals(listOf(false, true), observed.filterIsInstance<VolcRealtimeEvent.UserTranscript>().filter { it.isFinal }.map { it.isCurrentTurn })
+        assertEquals(listOf("第一句完成", "第二句继续"), observed.filterIsInstance<RealtimeEvent.UserTranscript>().filter { it.isFinal }.map { it.text })
+        assertEquals(1, observed.count { it == RealtimeEvent.UserSpeechEnded })
+        assertEquals(listOf(false, true), observed.filterIsInstance<RealtimeEvent.UserTranscript>().filter { it.isFinal }.map { it.isCurrentTurn })
     }
 
     @Test fun lateUserFailureCannotClearTheCurrentItemsPartialText() = runBlocking {
@@ -385,10 +385,10 @@ class VolcRealtimeClientTest {
             """{"type":"conversation.item.input_audio_transcription.delta","item_id":"u2","delta":"第二句继续"}""",
             """{"type":"conversation.item.input_audio_transcription.completed","item_id":"u2"}""",
         ))
-        assertEquals(listOf("第二句继续"), observed.filterIsInstance<VolcRealtimeEvent.UserTranscript>().filter { it.isFinal }.map { it.text })
-        assertEquals(1, observed.count { it == VolcRealtimeEvent.UserSpeechEnded })
-        assertEquals(0, observed.count { it == VolcRealtimeEvent.UserTranscriptionFailed })
-        assertEquals(1, observed.count { it == VolcRealtimeEvent.PriorUserTranscriptionFailed })
+        assertEquals(listOf("第二句继续"), observed.filterIsInstance<RealtimeEvent.UserTranscript>().filter { it.isFinal }.map { it.text })
+        assertEquals(1, observed.count { it == RealtimeEvent.UserSpeechEnded })
+        assertEquals(0, observed.count { it == RealtimeEvent.UserTranscriptionFailed })
+        assertEquals(1, observed.count { it == RealtimeEvent.PriorUserTranscriptionFailed })
     }
 
     @Test fun audioFromTwoInterruptionsAgoCannotReplaceTheThirdResponse() = runBlocking {
@@ -408,9 +408,9 @@ class VolcRealtimeClientTest {
             """{"type":"response.output_audio.delta","response_id":"r3","delta":"CQo="}""",
             """{"type":"response.output_audio.done","response_id":"r3"}""",
         ))
-        assertEquals(listOf(listOf<Byte>(1, 2), listOf<Byte>(3, 4), listOf<Byte>(5, 6), listOf<Byte>(9, 10)), observed.filterIsInstance<VolcRealtimeEvent.Audio>().map { it.pcm.toList() })
-        assertEquals(3, observed.count { it == VolcRealtimeEvent.AssistantAudioStarted })
-        assertFalse(observed.contains(VolcRealtimeEvent.AssistantInterrupted))
+        assertEquals(listOf(listOf<Byte>(1, 2), listOf<Byte>(3, 4), listOf<Byte>(5, 6), listOf<Byte>(9, 10)), observed.filterIsInstance<RealtimeEvent.Audio>().map { it.pcm.toList() })
+        assertEquals(3, observed.count { it == RealtimeEvent.AssistantAudioStarted })
+        assertFalse(observed.contains(RealtimeEvent.AssistantInterrupted))
     }
 
     @Test fun retiredTextBeforeAudioStartsCannotFinishTheReplacementReply() = runBlocking {
@@ -422,8 +422,8 @@ class VolcRealtimeClientTest {
             """{"type":"response.output_text.done","response_id":"r1"}""",
             """{"type":"response.output_text.done","response_id":"r2"}""",
         ))
-        assertEquals(listOf("旧开头", "新答"), observed.filterIsInstance<VolcRealtimeEvent.AssistantTranscript>().map { it.delta })
-        assertEquals(1, observed.count { it == VolcRealtimeEvent.AssistantTextEnded })
+        assertEquals(listOf("旧开头", "新答"), observed.filterIsInstance<RealtimeEvent.AssistantTranscript>().map { it.delta })
+        assertEquals(1, observed.count { it == RealtimeEvent.AssistantTextEnded })
     }
 
     @Test fun duplicateStartedFromAnOlderItemCannotReopenItOverCurrentSpeech() = runBlocking {
@@ -437,8 +437,8 @@ class VolcRealtimeClientTest {
             """{"type":"conversation.item.input_audio_transcription.completed","item_id":"u2"}""",
             """{"type":"conversation.item.input_audio_transcription.completed","item_id":"u1","transcript":"第一句完成"}""",
         ))
-        assertEquals(2, observed.count { it == VolcRealtimeEvent.UserSpeaking })
-        assertEquals(listOf(true, false), observed.filterIsInstance<VolcRealtimeEvent.UserTranscript>().filter { it.isFinal }.map { it.isCurrentTurn })
+        assertEquals(2, observed.count { it == RealtimeEvent.UserSpeaking })
+        assertEquals(listOf(true, false), observed.filterIsInstance<RealtimeEvent.UserTranscript>().filter { it.isFinal }.map { it.isCurrentTurn })
     }
 
     @Test fun anonymousRepeatedTurnsAndEmptyRecognitionRemainCompatible() = runBlocking {
@@ -456,12 +456,12 @@ class VolcRealtimeClientTest {
             """{"type":"response.output_audio.started"}""",
             """{"type":"response.output_audio.delta","delta":"AQI="}""",
         ))
-        val finals = observed.filterIsInstance<VolcRealtimeEvent.UserTranscript>().filter { it.isFinal }
+        val finals = observed.filterIsInstance<RealtimeEvent.UserTranscript>().filter { it.isFinal }
         assertEquals(listOf("你好", "你好"), finals.map { it.text })
         assertTrue(finals.all { it.isCurrentTurn })
-        assertEquals(1, observed.count { it == VolcRealtimeEvent.UserTranscriptionFailed })
-        assertEquals(1, observed.count { it == VolcRealtimeEvent.UserTranscriptionEmpty })
-        assertArrayEquals(byteArrayOf(1, 2), observed.filterIsInstance<VolcRealtimeEvent.Audio>().single().pcm)
+        assertEquals(1, observed.count { it == RealtimeEvent.UserTranscriptionFailed })
+        assertEquals(1, observed.count { it == RealtimeEvent.UserTranscriptionEmpty })
+        assertArrayEquals(byteArrayOf(1, 2), observed.filterIsInstance<RealtimeEvent.Audio>().single().pcm)
     }
 
     @Test fun firstNewIdentifiedDeltaAdoptsAnonymousSpeechButParkedItemsCannot() = runBlocking {
@@ -475,11 +475,11 @@ class VolcRealtimeClientTest {
             """{"type":"conversation.item.input_audio_transcription.completed","item_id":"old","text":"旧问题完成"}""",
             """{"type":"conversation.item.input_audio_transcription.completed","item_id":"new"}""",
         ))
-        val finals = observed.filterIsInstance<VolcRealtimeEvent.UserTranscript>().filter { it.isFinal }
+        val finals = observed.filterIsInstance<RealtimeEvent.UserTranscript>().filter { it.isFinal }
         assertEquals(listOf("旧问题完成", "当前前缀当前后缀"), finals.map { it.text })
         assertEquals(listOf(false, true), finals.map { it.isCurrentTurn })
-        assertFalse(observed.filterIsInstance<VolcRealtimeEvent.UserTranscript>().any { !it.isFinal && it.text.contains("旧后缀") })
-        assertEquals(1, observed.count { it == VolcRealtimeEvent.UserSpeechEnded })
+        assertFalse(observed.filterIsInstance<RealtimeEvent.UserTranscript>().any { !it.isFinal && it.text.contains("旧后缀") })
+        assertEquals(1, observed.count { it == RealtimeEvent.UserSpeechEnded })
     }
 
     @Test fun authorizationCannotSkipAnOlderUnfinishedRestriction() = runBlocking {
@@ -490,7 +490,7 @@ class VolcRealtimeClientTest {
             frames += """{"type":"conversation.item.input_audio_transcription.started","item_id":"authorization"}"""
             frames += """{"type":"conversation.item.input_audio_transcription.completed","item_id":"authorization","text":"我说完了，你去打"}"""
             val observed = observeFrames(frames)
-            val authorization = observed.filterIsInstance<VolcRealtimeEvent.UserTranscript>().single { it.isFinal }
+            val authorization = observed.filterIsInstance<RealtimeEvent.UserTranscript>().single { it.isFinal }
             val conversation = com.wangzan101.mika.calls.briefing.VoiceBriefingConversation(
                 CallTaskBrief(goal = "询问服务价格"),
             )
@@ -507,7 +507,7 @@ class VolcRealtimeClientTest {
                 """{"type":"conversation.item.input_audio_transcription.started","item_id":"authorization"}""",
                 """{"type":"conversation.item.input_audio_transcription.completed","item_id":"authorization","text":"我说完了，你去打"}""",
             ))
-            val authorization = observed.filterIsInstance<VolcRealtimeEvent.UserTranscript>().last()
+            val authorization = observed.filterIsInstance<RealtimeEvent.UserTranscript>().last()
             assertFalse(authorization.hasUnresolvedPriorTurn)
             val conversation = com.wangzan101.mika.calls.briefing.VoiceBriefingConversation(CallTaskBrief(goal = "询问服务价格"))
             assertNotNull(conversation.accept(authorization))
@@ -527,14 +527,14 @@ class VolcRealtimeClientTest {
                 """{"type":"conversation.item.input_audio_transcription.started"}""",
                 """{"type":"conversation.item.input_audio_transcription.completed","text":"第三句"}""",
             ))
-            val finals = observed.filterIsInstance<VolcRealtimeEvent.UserTranscript>().filter { it.isFinal }
+            val finals = observed.filterIsInstance<RealtimeEvent.UserTranscript>().filter { it.isFinal }
             assertEquals(listOf("第一句", "第二句", "第三句"), finals.map { it.text })
             assertEquals("identified=$identified", listOf(true, false, false), finals.map { it.hasUnresolvedPriorTurn })
         }
     }
 
-    private suspend fun observeFrames(frames: List<String>): List<VolcRealtimeEvent> {
-        var result = emptyList<VolcRealtimeEvent>()
+    private suspend fun observeFrames(frames: List<String>): List<RealtimeEvent> {
+        var result = emptyList<RealtimeEvent>()
         withServer { server, http ->
             server.enqueue(MockResponse().withWebSocketUpgrade(object : WebSocketListener() {
                 override fun onMessage(webSocket: WebSocket, text: String) {
@@ -549,9 +549,9 @@ class VolcRealtimeClientTest {
                 }
                 override fun onClosing(webSocket: WebSocket, code: Int, reason: String) { webSocket.close(code, null) }
             }))
-            val session = transport(server, http).connect(VolcRealtimeCredentials(apiKey = "test-key"))
+            val session = transport(server, http).connect(RealtimeCredentials(apiKey = "test-key"))
             try {
-                result = withTimeout(3_000) { session.events.takeWhile { it != VolcRealtimeEvent.InputAudioCommitted }.toList() }
+                result = withTimeout(3_000) { session.events.takeWhile { it != RealtimeEvent.InputAudioCommitted }.toList() }
             } finally {
                 session.close()
                 withTimeout(3_000) { session.awaitClosed() }
@@ -565,7 +565,7 @@ class VolcRealtimeClientTest {
         http: OkHttpClient,
         connectTimeoutMs: Long = 3_000,
         closeTimeoutMs: Long = 3_000,
-    ) = VolcRealtimeClient(http, server.url("/api/v3/duplex/realtime/dialogue").toString(), connectTimeoutMs, closeTimeoutMs)
+    ) = RealtimeDialogueClient(http, server.url("/api/v3/duplex/realtime/dialogue").toString(), connectTimeoutMs, closeTimeoutMs)
 
     private suspend fun withServer(block: suspend (MockWebServer, OkHttpClient) -> Unit) {
         val server = MockWebServer()

@@ -1,5 +1,6 @@
 package com.wangzan101.mika.core.cap.phone.skydive
 
+import com.wangzan101.mika.core.model.takeWhole
 import com.wangzan101.mika.core.screen.uistate.ActionResult
 import com.wangzan101.mika.core.screen.uistate.CdpKeys
 import com.wangzan101.mika.core.screen.uistate.DOUBLE_TAP_UNSUPPORTED
@@ -15,7 +16,7 @@ import kotlin.math.roundToInt
  * 鼠标语义换成触屏:
  * - move 只挪光标;click = 在光标处点一下(带坐标时先挪过去);
  * - drag 按下、之后的 move 记路径、release 抬起 = 一笔滑动;从屏幕边上开始的拖动照样是一笔滑动,系统手势导航自己会认;
- * - scroll(dx, dy):手指从光标处往反方向划 (dx, dy),dy 为正是往下看(手指往上划);
+ * - scroll(dx, dy):手指从光标处往反方向划 (dx, dy),dy 为正是往下看(手指往上划);划不动(光标在画面边上还往外滚)时不发动作,回 [NO_MOVEMENT];
  * - text 打进当前输入框;press 按键(回车、退格、返回……),单个字符当文字打,带修饰键的字符是快捷键(见 [press]);
  * - hold 按住一个键直到 release:修饰键记着,和之后的 press 合成快捷键;
  * - sleep 等一会儿,wait 什么都不做,stop 由会话处理。
@@ -90,7 +91,9 @@ class SkydiveDriver(
             if (dx == 0.0 && dy == 0.0) null else {
                 val endX = (cursorX - dx).coerceIn(0.0, videoW - 1.0)
                 val endY = (cursorY - dy).coerceIn(0.0, videoH - 1.0)
-                stroke(listOf(cursorX to cursorY, endX to endY), SCROLL_MS)
+                // 光标已经在画面边上还往外滚、或滚的距离不到屏上一个像素:手指没处划。不发动作,照实回没滚动
+                if (toScreen(cursorX, cursorY) == toScreen(endX, endY)) NO_MOVEMENT
+                else stroke(listOf(cursorX to cursorY, endX to endY), SCROLL_MS)
             }
         }
         is Command.Sleep -> {
@@ -156,6 +159,7 @@ class SkydiveDriver(
     /**
      * 一笔滑动。电脑上滚轮、拖动都没有惯性,滚多少走多少;手机上松手时手指还带着速度,列表会顺着惯性再甩出去一大段。
      * 所以:按距离定时长(不再固定很短),越到终点越慢,到了终点再停一会儿才抬手,抬手时速度为零,停在哪就是哪。
+     * 全程落在屏上同一点时点一下:只有拖动会走到这里(按下、原地松开,鼠标上就是一次点击);滚动没处划时不进来。
      */
     private suspend fun stroke(path: List<Pair<Double, Double>>, durationMs: Long): String? {
         val pts = path.map { (x, y) -> toScreen(x, y) }
@@ -182,10 +186,12 @@ class SkydiveDriver(
 
     private val ActionResult.isOk: Boolean get() = this !is ActionResult.Failed
 
-    private fun ActionResult.code(): String? = (this as? ActionResult.Failed)?.reason?.take(60)
+    private fun ActionResult.code(): String? = (this as? ActionResult.Failed)?.reason?.takeWhole(60)
 
     companion object {
         const val SCROLL_MS = 300L
+        /** 回执里的错误代码:这次滚动在屏上没有位移,什么都没发。 */
+        const val NO_MOVEMENT = "no_movement"
         /** 滑动速度上限(像素 / 毫秒):再快松手前就刹不住。 */
         const val STROKE_PX_PER_MS = 1.6
         const val MAX_MOVE_MS = 1200L

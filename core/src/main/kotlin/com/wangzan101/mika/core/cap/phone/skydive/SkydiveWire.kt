@@ -1,6 +1,7 @@
 package com.wangzan101.mika.core.cap.phone.skydive
 
 import com.wangzan101.mika.core.model.HttpSupport
+import com.wangzan101.mika.core.model.takeWhole
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -42,11 +43,11 @@ internal suspend fun skydiveHandshake(port: SkydivePort, link: SkydiveLink, firs
             } else return Handshake.Refused(SkydiveEnd.SignInNeeded, "http_401")
             403 -> {
                 val newer = if (updated) null else port.newerClientVersion()?.takeIf { SkydiveProtocol.isNewer(it, version) }
-                if (newer == null) return Handshake.Refused(SkydiveEnd.NotEligible, "http_403 " + raw.body.take(200))
+                if (newer == null) return Handshake.Refused(SkydiveEnd.NotEligible, "http_403 " + raw.body.takeWhole(200))
                 updated = true
                 version = newer
             }
-            else -> return Handshake.Refused(SkydiveEnd.Failed, "http_${raw.status} " + raw.body.take(200))
+            else -> return Handshake.Refused(SkydiveEnd.Failed, "http_${raw.status} " + raw.body.takeWhole(200))
         }
     }
 }

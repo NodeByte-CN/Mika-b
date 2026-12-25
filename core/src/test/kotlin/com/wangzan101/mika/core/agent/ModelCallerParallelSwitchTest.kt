@@ -49,7 +49,7 @@ class ModelCallerParallelSwitchTest {
         assertTrue("screen tools are never parallel reads", screen.none { it in reads })
 
         val model = Recording()
-        val caller = ModelCaller(model, tools, null, SpeedFlags.OFF, RetryPolicy.NONE, {}, { 0 }).also { it.reset("") }
+        val caller = ModelCaller(model, tools, null, RetryPolicy.NONE, {}, { 0 }).also { it.reset("") }
         caller.ask(history, reads, step = 1)          // 只有只读工具:放开
         caller.ask(history, reads + screen, step = 2) // 屏幕工具展开了:每轮一个
         caller.ask(history, all, step = 3)            // 整套工具:每轮一个

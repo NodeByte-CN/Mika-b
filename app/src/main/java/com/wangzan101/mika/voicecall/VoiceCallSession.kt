@@ -5,9 +5,10 @@ import android.media.MediaRecorder
 import com.wangzan101.mika.calls.CallInputPacer
 import com.wangzan101.mika.calls.CallPlaybackQueue
 import com.wangzan101.mika.calls.CallRealtimeSession
-import com.wangzan101.mika.calls.VolcRealtimeEvent
-import com.wangzan101.mika.calls.VolcRealtimeException
+import com.wangzan101.mika.calls.RealtimeEvent
+import com.wangzan101.mika.calls.RealtimeException
 import com.wangzan101.mika.calls.VolcRealtimeProtocol
+import com.wangzan101.mika.core.model.takeWhole
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -276,7 +277,7 @@ class VoiceCallSession(
             throw cancelled // 外部取消不是失败,终态由取消方决定
         } catch (failure: VoiceCallFailure) {
             fail(failure.error, attempt)
-        } catch (error: VolcRealtimeException) {
+        } catch (error: RealtimeException) {
             fail(error.kind.toVoiceCallError(), attempt)
         } catch (error: Exception) {
             currentCoroutineContext().ensureActive()
@@ -393,7 +394,7 @@ class VoiceCallSession(
 
     private suspend fun readEvents(realtime: CallRealtimeSession, queue: CallPlaybackQueue): Unit = coroutineScope {
         // OpenAI 的当轮转写和回复并行生成,function_call 可能先到:先扣住,等转写登记(最多 HELD_CALL_MS)再过闸
-        val held = mutableListOf<VolcRealtimeEvent.FunctionCall>()
+        val held = mutableListOf<RealtimeEvent.FunctionCall>()
         var awaitingTranscript = false
         var holdTimer: Job? = null
         fun releaseHeld() = synchronized(held) {
@@ -404,7 +405,7 @@ class VoiceCallSession(
             held.clear()
             calls.forEach { handleFunctionCall(realtime, it) }
         }
-        fun onFunctionCall(event: VolcRealtimeEvent.FunctionCall) = synchronized(held) {
+        fun onFunctionCall(event: RealtimeEvent.FunctionCall) = synchronized(held) {
             if (!awaitingTranscript) return@synchronized handleFunctionCall(realtime, event)
             held += event
             if (holdTimer == null) holdTimer = launch {
@@ -426,29 +427,29 @@ class VoiceCallSession(
         }
         realtime.events.collect { event ->
             when (event) {
-                is VolcRealtimeEvent.Audio -> {
+                is RealtimeEvent.Audio -> {
                     markActivity(fromMika = true)
                     if (event.pcm.isNotEmpty()) synchronized(lock) { waitingForTypedReply = false }
                     thinkingSinceNanos = clockNanos()
                     if (queue.offer(event.pcm) == null) throw VoiceCallFailure(VoiceCallError.Playback)
                 }
-                VolcRealtimeEvent.UserSpeaking, VolcRealtimeEvent.AssistantInterrupted -> {
-                    if (event == VolcRealtimeEvent.UserSpeaking) markActivity(fromMika = false)
+                RealtimeEvent.UserSpeaking, RealtimeEvent.AssistantInterrupted -> {
+                    if (event == RealtimeEvent.UserSpeaking) markActivity(fromMika = false)
                     // 用户又开口:上一句话授权的调用到此为止
-                    if (event == VolcRealtimeEvent.UserSpeaking) {
+                    if (event == RealtimeEvent.UserSpeaking) {
                         releaseHeld()
                         requestGate.onUserTurnStart()
                         synchronized(held) { awaitingTranscript = true }
                     }
                     synchronized(lock) {
                         queue.invalidate()
-                        if (event == VolcRealtimeEvent.UserSpeaking || !waitingForTypedReply) listen()
+                        if (event == RealtimeEvent.UserSpeaking || !waitingForTypedReply) listen()
                     }
                     audio.interruptPlayback()
                     _speakerLevel.value = 0f
                     flushAssistantText(final = false)
                 }
-                is VolcRealtimeEvent.UserTranscript -> {
+                is RealtimeEvent.UserTranscript -> {
                     markActivity(fromMika = false)
                     onUserTranscript(event.text, event.isFinal)
                     if (event.isFinal && event.isCurrentTurn) beginThinking()
@@ -459,42 +460,42 @@ class VoiceCallSession(
                     }
                     if (event.isFinal && event.isCurrentTurn) releaseHeld()
                 }
-                is VolcRealtimeEvent.AssistantTranscript -> {
+                is RealtimeEvent.AssistantTranscript -> {
                     markActivity(fromMika = true)
                     thinkingSinceNanos = clockNanos()
                     val room = MAX_ASSISTANT_TURN_CHARS - assistantText.length
                     if (room > 0) {
-                        assistantText.append(event.delta.take(room))
+                        assistantText.append(event.delta.takeWhole(room))
                         onAssistantDraft(assistantText.toString())
                     }
                 }
-                VolcRealtimeEvent.AssistantTextEnded -> flushAssistantText(final = true)
-                VolcRealtimeEvent.UserTranscriptionEmpty, VolcRealtimeEvent.UserTranscriptionFailed -> {
+                RealtimeEvent.AssistantTextEnded -> flushAssistantText(final = true)
+                RealtimeEvent.UserTranscriptionEmpty, RealtimeEvent.UserTranscriptionFailed -> {
                     requestGate.onTranscriptionObserved()
                     releaseHeld()
                     listen()
                 }
-                is VolcRealtimeEvent.FunctionCall -> {
+                is RealtimeEvent.FunctionCall -> {
                     thinkingSinceNanos = clockNanos() // 这轮思考还活着,调工具后重新计时
                     onFunctionCall(event)
                 }
-                is VolcRealtimeEvent.ToolCallCancellation -> {
+                is RealtimeEvent.ToolCallCancellation -> {
                     synchronized(held) { held.removeAll { it.callId in event.callIds } }
                     onDeskCallCancellation(event.callIds)
                 }
-                is VolcRealtimeEvent.Failed -> throw event.error
-                VolcRealtimeEvent.Closed -> throw VolcRealtimeException(VolcRealtimeException.Kind.NETWORK)
+                is RealtimeEvent.Failed -> throw event.error
+                RealtimeEvent.Closed -> throw RealtimeException(RealtimeException.Kind.NETWORK)
                 else -> Unit
             }
         }
-        throw VolcRealtimeException(VolcRealtimeException.Kind.NETWORK)
+        throw RealtimeException(RealtimeException.Kind.NETWORK)
     }
 
     /**
      * 带原话(words)的前台工具先过安全闸,放行的原话核对过是在复述当轮转写,换成整句交出去;
      * 不带原话的照样交出去,由前台执行器拒掉(四个工具都要原话)。
      */
-    private fun handleFunctionCall(realtime: CallRealtimeSession, event: VolcRealtimeEvent.FunctionCall) {
+    private fun handleFunctionCall(realtime: CallRealtimeSession, event: RealtimeEvent.FunctionCall) {
         if (event.name !in VolcRealtimeProtocol.deskToolNames) return
         val words = event.arguments["words"] ?: return onDeskCall(event.callId, event.name, event.arguments)
         val utterance = (words as? JsonPrimitive)?.takeIf { it.isString }?.content.orEmpty()
@@ -531,7 +532,7 @@ class VoiceCallSession(
                 index += count
                 if (position == frameBytes) {
                     if (!pacer.send { realtime.sendPcm16(frame) }) {
-                        throw VolcRealtimeException(VolcRealtimeException.Kind.NETWORK)
+                        throw RealtimeException(RealtimeException.Kind.NETWORK)
                     }
                     position = 0
                 }
@@ -627,14 +628,14 @@ class VoiceCallSession(
     }
 }
 
-private fun VolcRealtimeException.Kind.toVoiceCallError(): VoiceCallError = when (this) {
-    VolcRealtimeException.Kind.AUTH -> VoiceCallError.Auth
-    VolcRealtimeException.Kind.MODEL_UNAVAILABLE -> VoiceCallError.ModelUnavailable
-    VolcRealtimeException.Kind.TIMEOUT -> VoiceCallError.ConnectTimeout
-    VolcRealtimeException.Kind.RATE_LIMITED -> VoiceCallError.RateLimited
-    VolcRealtimeException.Kind.NETWORK -> VoiceCallError.Disconnected
-    VolcRealtimeException.Kind.PROTOCOL,
-    VolcRealtimeException.Kind.PROVIDER,
-    VolcRealtimeException.Kind.BACKPRESSURE,
+private fun RealtimeException.Kind.toVoiceCallError(): VoiceCallError = when (this) {
+    RealtimeException.Kind.AUTH -> VoiceCallError.Auth
+    RealtimeException.Kind.MODEL_UNAVAILABLE -> VoiceCallError.ModelUnavailable
+    RealtimeException.Kind.TIMEOUT -> VoiceCallError.ConnectTimeout
+    RealtimeException.Kind.RATE_LIMITED -> VoiceCallError.RateLimited
+    RealtimeException.Kind.NETWORK -> VoiceCallError.Disconnected
+    RealtimeException.Kind.PROTOCOL,
+    RealtimeException.Kind.PROVIDER,
+    RealtimeException.Kind.BACKPRESSURE,
     -> VoiceCallError.Provider
 }

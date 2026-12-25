@@ -77,7 +77,7 @@ AI 电话能力在 `core/calls/`(§19([calls.md](calls.md)))。
   引导页除了成功,哪个阶段(等用户、正在连、失败)底部都有「稍后再说」,返回也总能离开,不把用户困在这一页。
   几项能力「替我打开无障碍」「不受省电限制」「重启后自动恢复」「自动打开无线调试」默认打开:都要靠已配对的连接才能生效,所以助手每次变成运行中(配对完、掉线重起、App 启动时已配对、开机自动恢复连上)由 `BuiltinShellRecovery.start`(`app/cap/phone/setup/BuiltinShellRecovery.kt`)看着状态,经 `RecoveryPermissions.applyPending`(`core/device/shell/RecoveryPermissions.kt`)补上用户没亲手关掉、还没生效的几项,不弹框,失败只记下给设置页说一句。
   记录(`app/settings/RecoverySettings.kt`)每项分两样:「已生效」和「用户亲手关掉」;旧版本只有前一样,没关掉过的一律按默认打开。
-  解除配对收回已生效的几项,不动用户的选择,再配对时照样自动打开,亲手关掉的仍关着;开机自动恢复看「重启后自动恢复」是否已生效。
+  界面上现在没有「解除配对」的入口:`BuiltinShell.unpair` 和 `RecoveryPermissions.revokeAll`(收回已生效的几项,不动用户的选择)的代码还在,产品路径上没有调用方。开机自动恢复看「重启后自动恢复」是否已生效。
   无障碍只加 Mika 自己的服务,别的服务不动。
   Mika 的无障碍服务可能因为两种原因停掉:进程被系统杀掉后,系统把它当成崩溃了,设置里还开着却不再绑定;被强行停止时,系统直接把它从无障碍列表里拿掉。
   `BuiltinShellRecovery.start` 同时看着系统列表里有没有 Mika 的服务、服务实例连没连上和助手的状态(都有回调,不轮询);服务没在运行超过 3 秒、又有办法写系统设置时(App 自己有修改系统设置的授权就直接写,不用等助手,无线调试关着也能修;没有授权才等助手在运行),由 `AccessibilityRepair`(`core/device/shell/AccessibilityRepair.kt`)经 `RecoveryPermissions.restartAccessibility` 把它打开:列表里没有就直接加上,有却没绑定就去掉、停一下再加回去,系统就会重新绑定;等服务连上才算修好;加回失败时把原来的列表(连同总开关)写回,仍按失败算。
@@ -94,7 +94,7 @@ AI 电话能力在 `core/calls/`(§19([calls.md](calls.md)))。
 - **Root 启动与 Root 命令**:手机本来就有 `su` 时,设置 › 高级才显示独立 Root 页(`app/settings/ui/RootSection.kt`),能力检测只看通用 `su` 路径,不执行授权请求、不识别具体 root 实现。
   助手启动没有可见开关:用户首次亲手点授权后,`RootControl` 才请求 `su 2000`,并持久化明确的 shell UID 授权结果;`RootStart.of` 在没有历史答复时始终为 Off,所以打开 App、看门狗重启或能力刷新都不会突然弹授权。
   授权后 `BuiltinShellEngine` 优先经 root 以同一个受限 shell 身份起助手,握手、口令和签名核对与无线调试相同;拒绝、无回应、身份不对或 `su` 消失后停止自动请求,只有用户再次点授权才重试。
-  无线调试配对仍存在时 root 失败可回退,USB 启动路径不变;解除配对会清掉自动启动请求,并作废尚未完成的授权回调。
+  无线调试配对仍存在时 root 失败可回退,USB 启动路径不变;`BuiltinShell.unpair` 会清掉自动启动请求,并作废尚未完成的授权回调,但现在没有入口会调它(见上面「解除配对」的说明)。
   Root 命令是另一项默认关闭的高风险设置,单独请求 UID 0 授权;只有开关与授权都有效时,主任务 `TaskRun` 才装配 `RootCapability`,子任务和条件检查不给。
   `RootCommandClass` 只让确定的只读命令直接执行,修改、删除或无法判定的命令仍走 `ActionExecutor` 的统一审批,输出统一截断。
 - **adb 身份(配对钥匙)**:Mika 自己的一把 RSA-2048 钥匙(公开指数 F4)加自签名证书(`core/device/adb/AdbIdentity.kt`),配对时把公钥交给设备,之后每次 TLS 连接出示证书,设备只认配对时那一把。
@@ -230,14 +230,14 @@ AI 电话能力在 `core/calls/`(§19([calls.md](calls.md)))。
 用户自己的 ChatGPT 账号(Mika 不预先按套餐拦,以 ChatGPT 回的为准;被拒 403 时可能是账号没有 Skydive,也可能是请求头里的客户端版本 `SkydiveProtocol.CLIENT_VERSION` 太旧——Plus 开放后旧版本号仍一律 403,换成新的才放行——两者应答相同,页面两种都提示;被拒时 `SkydiveClientVersions` 会去读仓库 main 上的 `docs/skydive-client.json`,有更新的版本号就记下并重试一次,所以官方客户端升级后改这个文件就行,不用发版,并给「重新连接」和「换一个账号」)接 OpenAI 的实时操作模型 Skydive:画面经 WebRTC 推过去,它回桌面鼠标键盘指令,Mika 换成触屏执行。Skydive 没有开放给第三方的接口,登录借用 Codex CLI 的公开 OAuth client(回调固定 `http://localhost:1455/auth/callback`),请求头按 OpenAI 自己的 macOS 客户端写,随时可能失效;默认没有,用户登录了才有。
 
 - 协议、指令换算、会话:`core/cap/phone/skydive/`(`SkydiveProtocol` 消息格式,`SkydiveDriver` 鼠标语义换触屏,`SkydiveConnection` 握手、收消息、执行并回执,下面两种会话共用,`SkydiveSession` 任务里的一次性会话,`SkydiveLive` 实时操控页的常驻会话,`SkydiveSignIn` 登录与刷新)。
-- 安卓一侧:`app/cap/phone/skydive/`。`SkydiveWebRtc` 用 libwebrtc 推 H.264(编码器按 `org.webrtc.AnyH264EncoderFactory` 挑手机上有的 AVC 编码器,硬件优先;原生库只带 arm64-v8a,别的架构不提供 Skydive);`SkydiveStage` 是实时操控页自己的虚拟屏,指令和用户触摸都由内置助手直接注入,不走任务那套核实;令牌加密存在 `settings/SkydiveAccountStore`。
+- 安卓一侧:`app/cap/phone/skydive/`。`SkydiveWebRtc` 用 libwebrtc 推 H.264(编码器按 `org.webrtc.AnyH264EncoderFactory` 挑手机上有的 AVC 编码器,硬件优先;原生库只带 arm64-v8a,别的架构不提供 Skydive);`SkydiveStage` 是实时操控页自己的虚拟屏,指令和用户触摸都由内置助手直接注入,不走任务那套核实;打字和几根手指的手势例外,经架在这块屏上的 `AndroidScreen` 走任务那一套(同一份实现);令牌加密存在 `settings/SkydiveAccountStore`。
 - 任务里:登录了就有 `skydive_operate`(能力 id `skydive`),模型把手机屏上的一段操作整段交给它;用不了(套餐、登录失效)时回到普通手机工具。
 - 实时操控页(页面 `Route.Skydive`,`skydive/ui/SkydiveScreen.kt`,聊天页右上角 ⋯ 进入,设计稿 `docs/design/prototypes/2026-12-21-skydive-voice-v7.html`):独立一页、不进聊天记录;白底,虚拟屏上除了 Skydive 的手指(小黑箭头)什么都不放,状态写在屏下面两行。
   - 虚拟屏上先放 Mika 的桌面页 `SkydiveHomeActivity`:顶上搜索框(中文名、英文名、包名都认;Skydive 按 Cmd+空格 直接进搜索)、一行「最近用过」(`SkydiveRecents`)、下面三列全部 App,整格可点。搜索后按回车打开排在最前面的那个。打字时话里提到了装着的 App,就把准确名字附给 Skydive(`NamedApp.kt`),开不开由它按意思决定。
   - 底部:左边打字,中间一颗主按钮管会话(在听点了暂停、干活点了停下、暂停点了继续),右边全屏(虚拟屏铺满,顶部一条半透明胶囊显示状态)。「点中间暂停」只教前 3 次(`SkydiveTeach`)。
   - 暂停是真正断开 Skydive(不推画面、不耗额度),虚拟屏留着;2 分钟没动静、Mika 退到后台也自动暂停,后者回来自动续上(`SkydiveController`)。
   - 每次连上先发一条只给它看的说明(`SkydiveProtocol.phonePrimer`):这是安卓手机;点了输入框直接打字(虚拟屏上不弹键盘、不显示光标,它看不到就不敢打字);发消息点发送按钮;返回用左上角箭头。任务里的 `skydive_operate` 同样带上;怎么开 App 那句按这块屏有没有自己的桌面(`SkydivePort.launcher`)给,任务的屏没有。
-  - 执行:滑动按距离定时长、终点停一下再抬手(不甩,`SkydiveDriver.settledStroke`);点在空白时靠到 24dp 内最近的可点控件(`TapSnap`);打字先用无障碍对焦点输入框粘贴、再直接写、最后才 Ctrl+V。快捷键它分三条发(`computer.hold` cmd、`computer.press` character=a、`computer.release`,release 和松开鼠标是同一条;系统快捷键按名字发,如 `computer.hotkey` name=spotlight),走 `ScreenPort.pressChord`(Cmd 当 Ctrl;内置助手目前只会按住 Ctrl),按不了就回失败,不把字符打进输入框。
+  - 执行:滑动按距离定时长、终点停一下再抬手(不甩,`SkydiveDriver.settledStroke`);点在空白时靠到 24dp 内最近的可点控件(`TapSnap`);打字走任务的 `TextInput.insertText`:在光标处接着打(原有的字留着),读得到输入框就整框写入并读回核对,读不到(App 自己画的框)才粘贴并比对前后画面确认;无障碍没开时只发 Ctrl+V。快捷键它分三条发(`computer.hold` cmd、`computer.press` character=a、`computer.release`,release 和松开鼠标是同一条;系统快捷键按名字发,如 `computer.hotkey` name=spotlight),走 `ScreenPort.pressChord`(Cmd 当 Ctrl;内置助手目前只会按住 Ctrl),按不了就回失败,不把字符打进输入框。
   - Skydive 在这个模式下不开口说话(实测没有声音),声音开关只在右上角 ⋯ 里。
 
 ## web:内置浏览器
@@ -406,7 +406,7 @@ App 侧 `settings/VideoSelection.kt` 的 `VideoProviders` 按登记表筛服务�
 `history_read`(`core/general/HistoryRead.kt`)让模型自己查:不带 `turn` 列出之前的轮次(新的在前,最多 20 轮:第几轮、用户原话、结局、开始时刻、还有没有详细记录);带 `turn`(1 = 刚过去的那一轮)读那一轮的完整结局、用户中途插的话、Mika 的进度说明(带了调用的回复里的字)和读到的原文(运行记录里的 `observed`,同样的原文只给一次),按条分页(`offset` / `nextOffset`,一页约 8,000 字,一条最多 2,000 字),不带截图。
 只认这次运行开局带来的、同一个对话的轮次(`RunSpec.priorTurns` 里的 `Turn.runId`),别的对话、别的运行查不到;只读。
 原文取自运行记录(`core/run/record/RunRecords.kt`,app 一侧是 `RunRecordStore.reader()`,在 IO 线程上读),落盘时已脱敏、截短,读出来原样给;网页一类不可信的照样包进 `<untrusted>`。
-读到的原文作为观察交给核查(来源记为 `history`),回答里用到之前读到的值时有据可查。
+读到的原文作为观察记进证据账本(来源记为 `history`),回答里用到之前读到的值时来源找得到。
 运行记录只留最近 30 次,更早的那一轮只剩结局(`recorded=false`)。
 有运行记录、之前有记过运行的轮次时才提供,这时上文末尾多一句提示(`feedback/loop.md` 里的 history_hint 一条)。
 子任务没有之前的轮次,不提供。

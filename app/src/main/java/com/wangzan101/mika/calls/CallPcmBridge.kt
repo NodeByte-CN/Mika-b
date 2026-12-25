@@ -1,5 +1,6 @@
 package com.wangzan101.mika.calls
 
+import com.wangzan101.mika.core.model.takeWhole
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
@@ -154,7 +155,7 @@ internal class CallPcmBridge(
                         counters?.eventReceived(event)
                         CallVoiceStage.after(stage, event).takeIf { it != stage }?.let { stage = it; onStage(it) }
                         when (event) {
-                            is VolcRealtimeEvent.Audio -> {
+                            is RealtimeEvent.Audio -> {
                                 val queuedBytes = playbackQueue.offer(event.pcm)
                                 if (queuedBytes == null) {
                                     counters?.outputRejected()
@@ -165,7 +166,7 @@ internal class CallPcmBridge(
                                 outputSent.addAndGet(event.pcm.size.toLong())
                                 counters?.outputQueued(queuedBytes)
                             }
-                            VolcRealtimeEvent.UserSpeaking, VolcRealtimeEvent.AssistantInterrupted -> {
+                            RealtimeEvent.UserSpeaking, RealtimeEvent.AssistantInterrupted -> {
                                 cancelFarewellWaiter()
                                 farewell.cancelCandidate()
                                 if (farewell.hasPlaybackSinceFlush) {
@@ -189,7 +190,7 @@ internal class CallPcmBridge(
                                 // Without newly accepted PCM, another flush would only reset the route.
                                 flushAssistantText()
                             }
-                            is VolcRealtimeEvent.UserTranscript -> {
+                            is RealtimeEvent.UserTranscript -> {
                                 if (event.isCurrentTurn) cancelFarewellWaiter()
                                 if (event.isFinal) {
                                     if (event.isCurrentTurn) farewell.callerFinal(event.text, event.isCompleteFinal && !event.hasUnresolvedPriorTurn)
@@ -197,27 +198,27 @@ internal class CallPcmBridge(
                                     onFinalTranscript("caller", event.text)
                                 } else if (event.isCurrentTurn) farewell.cancelCandidate()
                             }
-                            VolcRealtimeEvent.AssistantAudioStarted -> {
+                            RealtimeEvent.AssistantAudioStarted -> {
                                 cancelFarewellWaiter()
                                 farewell.audioStarted()
                             }
-                            VolcRealtimeEvent.AssistantAudioEnded -> {
+                            RealtimeEvent.AssistantAudioEnded -> {
                                 farewell.audioEnded()
                                 checkFarewell()
                             }
-                            is VolcRealtimeEvent.AssistantTranscript -> {
+                            is RealtimeEvent.AssistantTranscript -> {
                                 val room = CallHistory.MAX_LINE_LENGTH - assistantText.length
-                                if (room > 0) assistantText.append(event.delta.take(room))
+                                if (room > 0) assistantText.append(event.delta.takeWhole(room))
                             }
-                            VolcRealtimeEvent.AssistantTextEnded -> {
+                            RealtimeEvent.AssistantTextEnded -> {
                                 farewell.assistantFinal(assistantText.toString())
                                 flushAssistantText(completed = true)
                                 checkFarewell()
                             }
-                            is VolcRealtimeEvent.ToolCallCancellation -> {
+                            is RealtimeEvent.ToolCallCancellation -> {
                                 event.callIds.forEach { toolJobs[it]?.cancel() }
                             }
-                            is VolcRealtimeEvent.FunctionCall -> {
+                            is RealtimeEvent.FunctionCall -> {
                                 // Tool execution must not block the microphone or incoming audio/events.
                                 // A function request invalidates any pending natural-hangup candidate.
                                 cancelFarewellWaiter()
@@ -267,8 +268,8 @@ internal class CallPcmBridge(
                                     }
                                 }
                             }
-                            is VolcRealtimeEvent.Failed -> throw event.error
-                            VolcRealtimeEvent.Closed -> throw CallMediaFailure(CallMsg.SESSION_ENDED())
+                            is RealtimeEvent.Failed -> throw event.error
+                            RealtimeEvent.Closed -> throw CallMediaFailure(CallMsg.SESSION_ENDED())
                             else -> Unit
                         }
                     }
@@ -382,7 +383,7 @@ internal class CallPlaybackQueue(capacityBytes: Int = MAX_PENDING_BYTES) {
     }
 
     companion object {
-        private const val BYTES_PER_SECOND = VolcRealtimeClient.OUTPUT_SAMPLE_RATE * 2
+        private const val BYTES_PER_SECOND = RealtimeAudioFormat.OUTPUT_SAMPLE_RATE * 2
         const val WRITE_BYTES = BYTES_PER_SECOND / 50
         // 云端按 24kHz 实时生成，播放必须跟上。个别手机(见 #695)的电话 AudioTrack 会反复死/重建、
         // 播放线程欠载，消费阶段性落后于生成；8 秒太小，会把这可恢复的设备抖动升级成「积压超限」。

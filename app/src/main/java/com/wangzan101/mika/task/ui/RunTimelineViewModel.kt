@@ -284,7 +284,7 @@ class RunTimelineViewModel(
                 ?: ERROR.find(json)?.groupValues?.get(1)
             val message = (parsed?.get("message") as? JsonPrimitive)?.contentOrNull?.trim()?.takeIf { it.isNotEmpty() }
             val reason = ERROR_LABELS[code] ?: message?.let { com.wangzan101.mika.core.run.record.Redactor.text(it).takeWhole(240) }
-                ?: code?.takeIf { it.isNotBlank() }?.take(100)
+                ?: code?.takeIf { it.isNotBlank() }?.takeWhole(100)
             return reason?.let { tr(R.string.result_error_detail, it) }
         }
 

@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import com.wangzan101.mika.core.cap.phone.skydive.SkydiveLink
 import com.wangzan101.mika.core.cap.phone.skydive.SkydiveProtocol
+import com.wangzan101.mika.core.model.takeWhole
 import com.wangzan101.mika.diag.MikaLog
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -234,7 +235,7 @@ internal object SkydiveWebRtc {
                     val bytes = ByteArray(buffer.data.remaining()).also { buffer.data.get(it) }
                     val text = String(bytes, Charsets.UTF_8)
                     // 只记消息和指令的类型,不记内容(里面可能有用户要它打的字);协议里多了没见过的指令,从这里看得出来
-                    android.util.Log.d(TAG, "recv " + TYPES.findAll(text).joinToString(" ") { it.groupValues[1] }.ifEmpty { "?" }.take(300))
+                    android.util.Log.d(TAG, "recv " + TYPES.findAll(text).joinToString(" ") { it.groupValues[1] }.ifEmpty { "?" }.takeWhole(300))
                     messages.trySend(text)
                 }
             })
@@ -292,7 +293,7 @@ internal object SkydiveWebRtc {
         override suspend fun awaitOpen(timeoutMs: Long): Boolean = withTimeoutOrNull(timeoutMs) { opened.await() } ?: false
 
         override fun send(text: String): Boolean {
-            if (text.contains("\"failed\"")) MikaLog.w(TAG, "ack ${text.take(400)}")
+            if (text.contains("\"failed\"")) MikaLog.w(TAG, "ack ${text.takeWhole(400)}")
             val dc = dc ?: return false
             return dc.state() == DataChannel.State.OPEN && dc.send(DataChannel.Buffer(ByteBuffer.wrap(text.toByteArray(Charsets.UTF_8)), false))
         }

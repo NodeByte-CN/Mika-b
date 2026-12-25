@@ -12,11 +12,14 @@ import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import com.wangzan101.mika.core.cap.phone.GesturePacing
 import com.wangzan101.mika.core.cap.phone.TypingPacing
+import com.wangzan101.mika.core.screen.words.UiWord
+import com.wangzan101.mika.core.screen.words.UiWords
 import com.wangzan101.mika.core.screen.uistate.ActionResult
 import com.wangzan101.mika.core.screen.uistate.KeyInjectDenied
 import com.wangzan101.mika.core.device.shell.KeyInjection
 import com.wangzan101.mika.cap.phone.setup.ShellGrantHints
 import com.wangzan101.mika.cap.phone.shell.AsciiTextKeys
+import com.wangzan101.mika.core.workspace.runSuspendCatching
 import com.wangzan101.mika.i18n.tr
 import com.wangzan101.mika.media.ShareableFile
 import com.wangzan101.mika.core.screen.uistate.APP_IN_USE_BY_OTHER_TASK
@@ -40,6 +43,7 @@ import com.wangzan101.mika.core.screen.uistate.Verification
 import com.wangzan101.mika.cap.phone.display.FrameMath
 import com.wangzan101.mika.cap.phone.display.LazyAgentDisplay
 import com.wangzan101.mika.shell.IMikaShell
+import com.wangzan101.mika.shell.shellCall
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -139,7 +143,7 @@ class AndroidScreen(
     }
 
     /** 把用户点开、却落在 Mika 屏上的 App 挪回用户主屏;挪成了返回 true。 */
-    fun sendToMain(t: TargetApp): Boolean = t.taskId >= 0 && runCatching { shell.moveTask(t.taskId, Display.DEFAULT_DISPLAY) }.getOrDefault(false)
+    fun sendToMain(t: TargetApp): Boolean = t.taskId >= 0 && shellCall("moveTask", false) { shell.moveTask(t.taskId, Display.DEFAULT_DISPLAY) }
 
     /** 最近一次打开 App 时系统问「打开哪一个」的那个窗口所在的包:它在前台不算被切走。 */
     @Volatile internal var chooserPackage: String? = null
@@ -224,6 +228,8 @@ class AndroidScreen(
     override suspend fun longPressXY(x: Int, y: Int, holdMs: Long): ActionResult = actions.longPressXY(x, y, holdMs)
     override suspend fun swipe(x1: Int, y1: Int, x2: Int, y2: Int, durationMs: Long): ActionResult = actions.swipe(x1, y1, x2, y2, durationMs)
     override suspend fun gesture(paths: List<List<Pair<Int, Int>>>, durationMs: Long): ActionResult = actions.gesture(paths, durationMs)
+    /** 几根手指的手势只下发、不核对(见 [ScreenActions.multiFingerNow])。 */
+    internal suspend fun multiFingerNow(paths: List<List<Pair<Int, Int>>>, durationMs: Long): ActionResult = actions.multiFingerNow(paths, durationMs)
     override suspend fun scroll(ref: String?, snapshotId: String?, down: Boolean): ActionResult = actions.scroll(ref, snapshotId, down)
     override suspend fun idleScroll(fraction: Double): Boolean = actions.idleScroll(fraction)
     override suspend fun back(): ActionResult = keyed { actions.back() }
@@ -235,6 +241,9 @@ class AndroidScreen(
     internal val textInput = TextInput(this)
 
     override suspend fun typeText(ref: String?, snapshotId: String?, text: String): ActionResult = keyed { textInput.typeText(ref, snapshotId, text) }
+
+    /** 在拿着输入焦点的框的光标处接着打,原有的字留着(见 [TextInput.insertText]);实时操控的虚拟屏打字走它。 */
+    internal suspend fun insertText(text: String): ActionResult = keyed { textInput.insertText(text) }
 
     override suspend fun clearText(ref: String?, snapshotId: String?): ActionResult = keyed { textInput.clearText(ref, snapshotId) }
 
@@ -252,18 +261,18 @@ class AndroidScreen(
 
     internal fun injectKey(keyCode: Int): Boolean {
         markEventClock()
-        return runCatching { shell.injectKey(displayId, keyCode) }.getOrDefault(false).also { if (!it) noteKeyFailure() }
+        return shellCall("injectKey", false) { shell.injectKey(displayId, keyCode) }.also { if (!it) noteKeyFailure() }
     }
 
     internal fun injectCtrlKey(keyCode: Int): Int {
         markEventClock()
-        return runCatching { shell.injectCtrlKey(displayId, keyCode) }.getOrDefault(AsciiTextKeys.UNCONFIRMED)
+        return shellCall("injectCtrlKey", AsciiTextKeys.UNCONFIRMED) { shell.injectCtrlKey(displayId, keyCode) }
             .also { if (it != AsciiTextKeys.DISPATCHED) noteKeyFailure() }
     }
 
     /** 按键没投递成功时调:助手说是被系统以缺权限拒绝的,就记下。 */
     internal fun noteKeyFailure() {
-        if (runCatching { shell.keyInjectState() }.getOrNull() == KeyInjection.DENIED) keyDenied = true
+        if (shellCall("keyInjectState", null) { shell.keyInjectState() } == KeyInjection.DENIED) keyDenied = true
     }
 
     private suspend fun keyed(action: suspend () -> ActionResult): ActionResult {
@@ -374,7 +383,7 @@ class AndroidScreen(
     internal fun isSystemPackage(pkg: String): Boolean = pkg in systemPickers || systemPackages.getOrPut(pkg) {
         val flags = runCatching { a11y.packageManager.getApplicationInfo(pkg, 0).flags }.getOrNull()
         if (flags != null) flags and (ApplicationInfo.FLAG_SYSTEM or ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) != 0
-        else runCatching { shell.isSystemPackage(pkg) }.getOrDefault(false)
+        else shellCall("isSystemPackage", false) { shell.isSystemPackage(pkg) }
     }
 
     internal fun appLabel(pkg: String): String? = runCatching {
@@ -391,15 +400,15 @@ class AndroidScreen(
 
     internal fun readProfiles(): Map<String, List<String>>? {
         val me = myUser
-        val users = AppProfiles.parseUsers(runCatching { shell.listUsers() }.getOrNull() ?: return null).filter { it.id != me && it.running }
+        val users = AppProfiles.parseUsers(shellCall("listUsers", null) { shell.listUsers() } ?: return null).filter { it.id != me && it.running }
         return AppProfiles.alsoIn(users.associateWith { u ->
-            AppProfiles.parsePackages(runCatching { shell.listPackages(u.id) }.getOrNull() ?: return null)
+            AppProfiles.parsePackages(shellCall("listPackages", null) { shell.listPackages(u.id) } ?: return null)
         })
     }
 
     /** 能打开的另一份 App(规则见 [AppCopies],内置助手判哪几份用户能用);每次现问,问不到为空。 */
     override suspend fun appCopies(): List<AppCopy> = withContext(Dispatchers.IO) {
-        runCatching { AppCopyReader.read(shell, listApps()) }.getOrNull().orEmpty()
+        runSuspendCatching { AppCopyReader.read(shell, listApps()) }.getOrNull().orEmpty()
             .also { copies -> copiedPackages = copiedPackages + copies.map { it.packageName } }
     }
 
@@ -407,7 +416,7 @@ class AndroidScreen(
     @Volatile internal var copiedPackages: Set<String> = emptySet()
 
     /** 任务所属的用户;任务不存在或问不到为 -1。 */
-    internal fun userOf(task: Int): Int = if (task < 0) -1 else runCatching { shell.userOfTask(task) }.getOrDefault(-1)
+    internal fun userOf(task: Int): Int = if (task < 0) -1 else shellCall("userOfTask", -1) { shell.userOfTask(task) }
 
     // ---------- 核实 ----------
 
@@ -522,7 +531,7 @@ class AndroidScreen(
             ScreenReader.topPackage(windows()),
             // 从用户主屏挪回来的(及从它们里面打开的)也是目标 App 这一路打开的
             sameTask = {
-                val top = runCatching { shell.topTaskId(displayId) }.getOrDefault(-1)
+                val top = shellCall("topTaskId", -1) { shell.topTaskId(displayId) }
                 top >= 0 && (target != null && target.taskId == top || top in spill.adopted)
             },
             partOfTask = chooserPackage?.let { systemPickers + it } ?: systemPickers,
@@ -531,7 +540,7 @@ class AndroidScreen(
             // 只在目标是另一份、或这个 App 列出过另一份时才问任务(只装一份的 App 每个动作不多问两次)
             otherCopy = {
                 target != null && target.userId >= 0 && (target.userId != myUser || target.packageName in copiedPackages) && run {
-                    val top = runCatching { shell.topTaskId(displayId) }.getOrDefault(-1)
+                    val top = shellCall("topTaskId", -1) { shell.topTaskId(displayId) }
                     top >= 0 && top != target.taskId && top !in spill.adopted && userOf(top).let { it >= 0 && it != target.userId }
                 }
             },
@@ -545,7 +554,7 @@ class AndroidScreen(
     internal suspend fun adoptTargetTask(): String? {
         val t = _target.value ?: return null
         if (t.taskId >= 0 || foregroundTaskPackage() != t.packageName) return null
-        val task = runCatching { shell.topTaskId(displayId) }.getOrDefault(-1)
+        val task = shellCall("topTaskId", -1) { shell.topTaskId(displayId) }
         if (task < 0) return null
         val user = userOf(task)
         _target.value = TargetApp(t.packageName, task, user)
@@ -581,7 +590,7 @@ class AndroidScreen(
         val t = _target.value ?: return null
         if (requestedUser == null && t.packageName !in copiedPackages && (t.userId < 0 || t.userId == myUser)) return null
         if (foregroundTaskPackage() != t.packageName) return null
-        val user = userOf(runCatching { shell.topTaskId(displayId) }.getOrDefault(-1)).takeIf { it >= 0 } ?: return null
+        val user = userOf(shellCall("topTaskId", -1) { shell.topTaskId(displayId) }).takeIf { it >= 0 } ?: return null
         return (if (user == myUser) OpenedElsewhere.MAIN_PROFILE else OpenedElsewhere.OTHER_PROFILE) to user
     }
 
@@ -733,7 +742,10 @@ class AndroidScreen(
         const val INPUT_BIND_WAIT_MS = 400L
         const val INPUT_BIND_POLL_MS = 50L
         const val SAME_FIELD_SIZE = 0.03
-        val SEARCH_WORDS = listOf("搜索", "搜一搜", "查找", "search")
+        /** 中文、英文:名字里包含就算。 */
+        val SEARCH_WORDS = UiWords.of(UiWord.SEARCH, "zh", "en") + UiWords.of(UiWord.SEARCH_MORE)
+        /** 其余语言的「搜索」(词库 [UiWords]),按整词认。 */
+        val SEARCH_WORDS_BEYOND = UiWords.beyond(UiWord.SEARCH)
         const val HINT_READBACK_FROZEN = "The field keeps reporting the same text, so what was typed could not be read back; " +
             "but new text containing it appeared on the screen after typing (e.g. suggestions), so the app seems to have received it. Observe to check before submitting."
         const val HINT_SHARE_PICKER = "The system is asking which of the app's share screens to use (the screen lists them). " +

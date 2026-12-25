@@ -1,5 +1,6 @@
 package com.wangzan101.mika.core.cap.phone.skydive
 
+import com.wangzan101.mika.core.model.takeWhole
 import com.wangzan101.mika.core.prompt.Prompts
 import com.wangzan101.mika.core.screen.uistate.action
 import com.wangzan101.mika.core.tool.AgentTool
@@ -75,7 +76,7 @@ internal object SkydiveOperate : AgentTool {
     }
 
     override fun logTarget(o: JsonObject, r: ToolExecution, ctx: ToolContext): String? =
-        (o["goal"] as? kotlinx.serialization.json.JsonPrimitive)?.content?.take(80)
+        (o["goal"] as? kotlinx.serialization.json.JsonPrimitive)?.content?.takeWhole(80)
 
     private const val PHONE_SURFACE = "phone"
     private const val DEFAULT_MINUTES = 5

@@ -140,6 +140,8 @@ class ParallelSafeToolCallsTest {
         val search = ParallelSearch { error("read must not run beside a serial action") }
         val model = FakeModel(
             parallelReply(Part.ToolCall("tap", "phone_tap", """{"x":500,"y":500}"""), parallelCall("read", "later")),
+            // 点完没重读就回答,会先被提醒读一次结果,再答一次才收尾
+            answerReply("done"),
             answerReply("done"),
         )
         val end = AgentLoop(model, toolDispatcher(screen, webSearch = search), "BASE").run("tap")

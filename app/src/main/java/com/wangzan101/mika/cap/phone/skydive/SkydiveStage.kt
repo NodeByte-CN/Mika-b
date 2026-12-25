@@ -8,10 +8,13 @@ import android.util.DisplayMetrics
 import android.view.Display
 import android.view.KeyEvent
 import android.view.accessibility.AccessibilityNodeInfo
+import com.wangzan101.mika.cap.phone.a11y.AndroidScreen
 import com.wangzan101.mika.cap.phone.a11y.ScreenAccessibility
 import com.wangzan101.mika.cap.phone.PhoneServices
 import com.wangzan101.mika.MikaApp
 import com.wangzan101.mika.cap.phone.display.AgentDisplay
+import com.wangzan101.mika.cap.phone.display.LazyAgentDisplay
+import com.wangzan101.mika.core.cap.phone.GesturePacing
 import com.wangzan101.mika.core.cap.phone.skydive.SkydiveCredentials
 import com.wangzan101.mika.core.cap.phone.skydive.SkydiveLauncher
 import com.wangzan101.mika.core.cap.phone.skydive.SkydivePort
@@ -23,6 +26,7 @@ import com.wangzan101.mika.core.screen.uistate.ScreenPort
 import com.wangzan101.mika.core.screen.uistate.ScreenSnapshot
 import com.wangzan101.mika.diag.MikaLog
 import com.wangzan101.mika.shell.IMikaShell
+import com.wangzan101.mika.shell.shellCall
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.StateFlow
@@ -36,6 +40,7 @@ import kotlin.math.roundToInt
 /**
  * 实时操控页自己的一块虚拟屏:经内置助手建屏,上面先放 Mika 的「桌面」页(列出手机上的 App);
  * Skydive 的指令和用户在页面上的触摸都由内置助手直接注入这块屏,不走任务那套每步核实、等画面稳定的流程。
+ * 打字和几根手指的手势例外:它们走任务用的那一套([mainPath]),写入后读回核对、粘贴后确认结果都是同一份实现。
  * 一次只开一块([current]);离开页面时 [close] 放掉屏、还原剪贴板。
  */
 internal class SkydiveStage private constructor(
@@ -62,7 +67,14 @@ internal class SkydiveStage private constructor(
             shell.injectTap(displayId, tx, ty)
         }
         override suspend fun longPressXY(x: Int, y: Int, holdMs: Long) = stroke(listOf(x to y, x to y), holdMs)
-        override suspend fun typeText(ref: String?, snapshotId: String?, text: String) = io { type(text) }
+        // 打字走任务那一套(光标处接着打,写入后读回核对,见 TextInput.insertText);无障碍没开时只剩粘贴键
+        override suspend fun typeText(ref: String?, snapshotId: String?, text: String): ActionResult {
+            val main = mainPath() ?: return io { pasteBlind(text) }
+            return main.insertText(text).also { r ->
+                android.util.Log.i(TAG, "type len=${text.length} top=${topPackage()} -> " +
+                    ((r as? ActionResult.Failed)?.reason ?: "ok verification=${(r as? ActionResult.Ok)?.verification}"))
+            }
+        }
         override suspend fun clearText(ref: String?, snapshotId: String?) = io {
             shell.injectCtrlKey(displayId, KeyEvent.KEYCODE_A) >= 1 && shell.injectKey(displayId, KeyEvent.KEYCODE_DEL)
         }
@@ -71,8 +83,12 @@ internal class SkydiveStage private constructor(
             return if (down) swipe(x, height * 3 / 4, x, height / 4, 400) else swipe(x, height / 4, x, height * 3 / 4, 400)
         }
         override suspend fun swipe(x1: Int, y1: Int, x2: Int, y2: Int, durationMs: Long) = stroke(listOf(x1 to y1, x2 to y2), durationMs)
-        override suspend fun gesture(paths: List<List<Pair<Int, Int>>>, durationMs: Long): ActionResult =
-            paths.firstOrNull()?.let { stroke(it, durationMs) } ?: ActionResult.Failed("invalid_gesture")
+        // 一根手指的由内置助手逐点注入(时刻照给的排);注入通道一次只有一根手指,几根手指的走任务那一套的无障碍手势
+        override suspend fun gesture(paths: List<List<Pair<Int, Int>>>, durationMs: Long): ActionResult = when {
+            paths.isEmpty() -> ActionResult.Failed("invalid_gesture")
+            paths.size == 1 -> stroke(paths.single(), durationMs)
+            else -> mainPath()?.multiFingerNow(paths, durationMs) ?: stroke(paths.first(), durationMs)
+        }
         override suspend fun back() = io { shell.injectKey(displayId, KeyEvent.KEYCODE_BACK) }.also { keepSomethingShown() }
         override suspend fun pressKey(keyCode: Int): ActionResult =
             // 主页键在副屏上会把桌面叫到用户的主屏:这块屏的「主页」是 Mika 的桌面页
@@ -98,37 +114,28 @@ internal class SkydiveStage private constructor(
      */
     private suspend fun keepSomethingShown() {
         kotlinx.coroutines.delay(400)
-        val empty = withContext(Dispatchers.IO) { runCatching { shell.topTaskId(displayId) < 0 }.getOrDefault(false) }
+        val empty = withContext(Dispatchers.IO) { shellCall("topTaskId", false) { shell.topTaskId(displayId) < 0 } }
         if (empty) withContext(Dispatchers.IO) { showHome() }
     }
 
+    private val lazyDisplay = LazyAgentDisplay(display.width, display.height) { display }
+    @Volatile private var mainScreen: AndroidScreen? = null
+
     /**
-     * 把字打进这块屏上有焦点的输入框,和 Mika 自己的任务一样按这个顺序,每一步看输入框里的字真变了才算:
-     * 1. 无障碍对焦点输入框「粘贴」(剪贴板先由内置助手放好);
-     * 2. 无障碍直接写(原来的字 + 新打的字);
-     * 3. 都不行(树里没有焦点输入框,App 自己画界面)才发 Ctrl+V。
-     * 有的 App 的聊天输入框不理会 Ctrl+V 快捷键(按了没反应),只发 Ctrl+V 时字就丢了。
+     * 任务用的那套屏幕实现,架在这块屏上:打字、几根手指的手势经它走,和任务是同一份代码。
+     * 它要无障碍服务才读得到输入框;没开时为 null。手势不加拟人节奏(实时操控要的是马上动)。
      */
-    private fun type(text: String): Boolean {
+    private suspend fun mainPath(): AndroidScreen? {
+        val a11y = ScreenAccessibility.instance.value ?: return null
+        mainScreen?.takeIf { it.a11y === a11y }?.let { return it }
+        lazyDisplay.get()
+        return AndroidScreen(a11y, shell, lazyDisplay, pacing = GesturePacing.Instant).also { mainScreen = it }
+    }
+
+    /** 无障碍没开、读不到输入框时:字放进剪贴板(离开页面时还原),发粘贴键。 */
+    private fun pasteBlind(text: String): Boolean {
         clipSet = true
-        val clip = shell.setClipText(text) == 0
-        val field = focusedField()
-        android.util.Log.i(TAG, "type len=${text.length} clip=$clip a11y=${ScreenAccessibility.instance.value != null} " +
-            "field=${field?.className}/${field?.viewIdResourceName} top=${topPackage()}")
-        if (field != null) {
-            val before = field.currentText()
-            val pasted = clip && field.performAction(AccessibilityNodeInfo.ACTION_PASTE)
-            if (pasted && field.changedFrom(before)) { android.util.Log.i(TAG, "type ok by paste"); return true }
-            val args = android.os.Bundle().apply {
-                putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, before + text)
-            }
-            val set = field.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
-            if (set && field.changedFrom(before)) { android.util.Log.i(TAG, "type ok by set_text"); return true }
-            MikaLog.w(TAG, "type a11y failed pasteAction=$pasted setAction=$set")
-        }
-        val keyed = clip && shell.injectCtrlKey(displayId, KeyEvent.KEYCODE_V) >= 1
-        android.util.Log.i(TAG, "type by ctrl+v sent=$keyed")
-        return keyed
+        return shell.setClipText(text) == 0 && shell.injectCtrlKey(displayId, KeyEvent.KEYCODE_V) >= 1
     }
 
     /** 吸附半径:大约半个手指宽(24dp)。 */
@@ -157,27 +164,6 @@ internal class SkydiveStage private constructor(
         return s
     }
 
-    /** 这块屏上拿着输入焦点、能编辑的那个控件;无障碍没开或树里没有为 null。 */
-    private fun focusedField(): AccessibilityNodeInfo? {
-        val a11y = ScreenAccessibility.instance.value ?: return null
-        return runCatching {
-            a11y.windowsOn(displayId).firstNotNullOfOrNull { w -> w.root?.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)?.takeIf { it.isEditable } }
-        }.getOrNull()
-    }
-
-    /** 输入框里此刻的字;显示的是提示语(还没打字)时当作空。 */
-    private fun AccessibilityNodeInfo.currentText(): String =
-        if (isShowingHintText) "" else text?.toString().orEmpty()
-
-    /** 等一下再读:字和 [before] 不一样了才算写进去了。 */
-    private fun AccessibilityNodeInfo.changedFrom(before: String): Boolean {
-        repeat(4) {
-            Thread.sleep(60)
-            if (refresh() && currentText() != before) return true
-        }
-        return false
-    }
-
     /** 一笔:按时长均匀排每个点的时刻,由内置助手逐点注入。 */
     private suspend fun stroke(points: List<Pair<Int, Int>>, durationMs: Long): ActionResult {
         if (points.isEmpty()) return ActionResult.Failed("invalid_gesture")
@@ -192,26 +178,28 @@ internal class SkydiveStage private constructor(
     }
 
     private suspend fun io(block: suspend () -> Boolean): ActionResult = withContext(Dispatchers.IO) {
+        // 记下这块屏刚动过:紧接着的打字据此等界面安静下来再找输入框(点完输入框,焦点要过一会儿才读得到)
+        ScreenAccessibility.eventClock(displayId).mark()
         val ok = runCatching { block() }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it; MikaLog.w(TAG, "shell call failed: ${it.javaClass.simpleName}") }.getOrDefault(false)
         if (ok) ActionResult.Ok() else ActionResult.Failed("inject_failed")
     }
 
     /** 在这块屏上打开一个 App(桌面页点了图标、或用户的话里点了名);打开了记进「最近用过」。 */
     fun openAppNow(packageName: String): Boolean =
-        runCatching { shell.startApp(displayId, packageName) == 0 }.getOrDefault(false).also { if (it) SkydiveRecents.add(context, packageName) }
+        shellCall("startApp", false) { shell.startApp(displayId, packageName) == 0 }.also { if (it) SkydiveRecents.add(context, packageName) }
 
     /** 这块屏最上面是哪个 App;空屏或读不到为 null。 */
-    fun topPackage(): String? = runCatching {
+    fun topPackage(): String? = shellCall("topPackage", null) {
         val task = shell.topTaskId(displayId)
         if (task < 0) null else shell.packageOfTask(task)
-    }.getOrNull()
+    }
 
     /** 把 Mika 的桌面页放到这块屏最上面;[search] 时直接进搜索(Skydive 按了 Cmd+空格)。 */
-    fun showHome(search: Boolean = false, searchId: Int = 0): Boolean = runCatching {
+    fun showHome(search: Boolean = false, searchId: Int = 0): Boolean = shellCall("runSystemCommand", false) {
         val component = "${context.packageName}/$homeActivity"
         val r = shell.runSystemCommand(displayId, homeStartCommand(displayId, component, search, searchId))
         r?.getInt("exitCode", -1) == 0
-    }.getOrDefault(false)
+    }
 
     private val searchGate = SearchFocusGate(SEARCH_FOCUS_MS)
 
@@ -262,7 +250,7 @@ internal class SkydiveStage private constructor(
     fun close() {
         searchGate.close()
         if (current === this) current = null
-        runCatching { if (clipSet) shell.restoreClip() }
+        shellCall("restoreClip", Unit) { if (clipSet) shell.restoreClip() }
         runCatching { display.release() }
         PhoneServices.of(context).sharedShell.release()
     }

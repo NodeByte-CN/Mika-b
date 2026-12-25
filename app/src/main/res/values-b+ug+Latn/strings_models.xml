@@ -9,8 +9,6 @@
     <string name="model_context_range">%1$d–%2$d token toldurghili bolidu</string>
     <string name="model_context_effective">Küchke ige köznek %1$d · qozghitish nuqtisi %2$d token</string>
     <string name="model_context_save_failed">Tengshekni saqlighili bolmidi, modëlni qayta ëchip yene sinang.</string>
-    <string name="models_lead">Her bir ishqa qaysi modëlni ishlitishni «ishlitilish» tin tallang; modëllar töwende ulan\'ghan mulazimet teminligüchilerdin këlidu.</string>
-    <string name="models_roles">Ishlitilish</string>
     <string name="models_providers">Mulazimet teminligüchi</string>
     <plurals name="models_providers_count">
         <item quantity="one">%1$d teminligüchi</item>
@@ -39,7 +37,6 @@
     <string name="models_list_failed">Modëllarni tizish meghlup boldi</string>
     <string name="models_url">Adrës</string>
     <string name="models_key_saved">Saqlandi</string>
-    <string name="models_change">Almashturush</string>
     <string name="models_change_key">API Key ni almashturush</string>
     <string name="save">Saqlash</string>
     <string name="models_models">Modël</string>

@@ -8,6 +8,7 @@ import com.wangzan101.mika.core.cap.phone.skydive.SkydiveEnd
 import com.wangzan101.mika.core.cap.phone.skydive.SkydiveLive
 import com.wangzan101.mika.core.cap.phone.skydive.SkydiveProtocol
 import com.wangzan101.mika.core.cap.phone.skydive.signInForSkydive
+import com.wangzan101.mika.core.model.takeWhole
 import com.wangzan101.mika.diag.MikaLog
 import com.wangzan101.mika.i18n.tr
 import com.wangzan101.mika.settings.ProviderStore
@@ -134,7 +135,7 @@ internal object SkydiveController {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                MikaLog.w(TAG, "sign-in failed: ${e.javaClass.simpleName}: ${e.message?.take(80)}")
+                MikaLog.w(TAG, "sign-in failed: ${e.javaClass.simpleName}: ${e.message?.takeWhole(80)}")
                 _problem.value = tr(R.string.skydive_signin_failed)
                 false
             }
@@ -223,7 +224,7 @@ internal object SkydiveController {
         // 暂停是我们自己断开的,不算出错
         if (_phase.value == Phase.Paused) return
         resetMic()
-        MikaLog.w(TAG, "skydive ended: ${s?.end} ${s?.detail?.take(120)}")
+        MikaLog.w(TAG, "skydive ended: ${s?.end} ${s?.detail?.takeWhole(120)}")
         _phase.value = when (s?.end) {
             SkydiveEnd.NotEligible -> Phase.NoPlan
             SkydiveEnd.SignInNeeded -> { store.save(null); Phase.SignIn }

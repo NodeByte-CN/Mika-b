@@ -1,7 +1,7 @@
 package com.wangzan101.mika.cap.phone.a11y
 
+import com.wangzan101.mika.device.HomeApps
 import com.wangzan101.mika.device.SystemPackages
-import android.content.Intent
 import android.os.Build
 import android.util.Log
 import android.view.Display
@@ -32,11 +32,8 @@ internal class MainSplashSkip(private val service: ScreenAccessibility, private 
     private var watch: Job? = null
 
     /** 换到这些包不算打开了 App:Mika 自己、系统界面、桌面。 */
-    private val ignored: Set<String> by lazy {
-        val home = service.packageManager.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), 0)
-            .mapNotNull { it.activityInfo?.packageName }
-        setOf(service.packageName, SystemPackages.SYSTEM_UI, "android") + home
-    }
+    private val ignored: Set<String>
+        get() = setOf(service.packageName, SystemPackages.SYSTEM_UI, "android") + HomeApps.handlers(service.packageManager)
 
     private val scan = SplashScan(
         windows = { service.windowsOn(Display.DEFAULT_DISPLAY) },

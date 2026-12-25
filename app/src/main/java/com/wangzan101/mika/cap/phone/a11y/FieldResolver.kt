@@ -7,6 +7,9 @@ import com.wangzan101.mika.cap.phone.a11y.AndroidScreen.Companion.NO_FOCUS
 import com.wangzan101.mika.cap.phone.a11y.AndroidScreen.Companion.QUIET_MS
 import com.wangzan101.mika.cap.phone.a11y.AndroidScreen.Companion.SAME_FIELD_SIZE
 import com.wangzan101.mika.cap.phone.a11y.AndroidScreen.Companion.SEARCH_WORDS
+import com.wangzan101.mika.cap.phone.a11y.AndroidScreen.Companion.SEARCH_WORDS_BEYOND
+import com.wangzan101.mika.core.screen.words.UiText
+import com.wangzan101.mika.core.screen.words.UiWords
 import com.wangzan101.mika.cap.phone.a11y.AndroidScreen.Field
 import com.wangzan101.mika.cap.phone.a11y.AndroidScreen.FieldShape
 import com.wangzan101.mika.core.screen.uistate.RELOCATE_MAX_SHIFT
@@ -104,7 +107,8 @@ internal fun AndroidScreen.looksLikeInputEntry(n: AccessibilityNodeInfo): Boolea
     if (cls.endsWith("Button")) return false
     if (ScreenReader.placeholderOf(n) != null || !n.hintText.isNullOrBlank()) return true
     val name = ScreenReader.ownLabel(n) ?: ScreenReader.ownLabel(target) ?: return false
-    return SEARCH_WORDS.any { name.contains(it, ignoreCase = true) }
+    val folded = UiText.fold(name)
+    return SEARCH_WORDS.any { it in folded } || UiWords.mentioned(folded, SEARCH_WORDS_BEYOND) != null
 }
 
 /**

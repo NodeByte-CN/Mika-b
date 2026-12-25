@@ -11,14 +11,14 @@ import org.junit.Test
  */
 class CallVoiceFailuresTest {
     @Test fun modelUnavailablePointsAtTheVoiceModel() {
-        assertEquals(CallMsg.VOICE_CONFIG_UNAVAILABLE_MODEL(), voiceStopReason(VolcRealtimeException.Kind.MODEL_UNAVAILABLE))
+        assertEquals(CallMsg.VOICE_CONFIG_UNAVAILABLE_MODEL(), voiceStopReason(RealtimeException.Kind.MODEL_UNAVAILABLE))
         assertEquals(CallMsg.VOICE_CONFIG_UNAVAILABLE_MODEL(), voiceStopReason(VoiceErrorCategory.UNSUPPORTED))
-        assertEquals(CallMsg.VOICE_CONFIG_UNAVAILABLE_MODEL(), voiceTestFailure(VolcRealtimeException.Kind.MODEL_UNAVAILABLE))
+        assertEquals(CallMsg.VOICE_CONFIG_UNAVAILABLE_MODEL(), voiceTestFailure(RealtimeException.Kind.MODEL_UNAVAILABLE))
         assertEquals(CallMsg.VOICE_CONFIG_UNAVAILABLE_MODEL(), voiceTestFailure(VoiceErrorCategory.UNSUPPORTED))
     }
 
     @Test fun onlyModelUnavailablePointsAtTheVoiceModel() {
-        (VolcRealtimeException.Kind.entries - VolcRealtimeException.Kind.MODEL_UNAVAILABLE).forEach {
+        (RealtimeException.Kind.entries - RealtimeException.Kind.MODEL_UNAVAILABLE).forEach {
             assertNotEquals(CallMsg.VOICE_CONFIG_UNAVAILABLE_MODEL(), voiceStopReason(it))
             assertNotEquals(CallMsg.VOICE_CONFIG_UNAVAILABLE_MODEL(), voiceTestFailure(it))
         }
@@ -29,19 +29,19 @@ class CallVoiceFailuresTest {
     }
 
     @Test fun otherFailuresKeepTheirReasons() {
-        assertEquals(CallMsg.VOICE_AUTH_REJECTED(), voiceStopReason(VolcRealtimeException.Kind.AUTH))
-        assertEquals(CallMsg.VOICE_QUOTA_REACHED(), voiceStopReason(VolcRealtimeException.Kind.RATE_LIMITED))
-        assertEquals(CallMsg.VOICE_CONNECTION_UNAVAILABLE(), voiceStopReason(VolcRealtimeException.Kind.TIMEOUT))
-        assertEquals(CallMsg.VOICE_BACKPRESSURE(), voiceStopReason(VolcRealtimeException.Kind.BACKPRESSURE))
-        assertEquals(CallMsg.VOICE_SERVICE_STOPPED(), voiceStopReason(VolcRealtimeException.Kind.PROVIDER))
+        assertEquals(CallMsg.VOICE_AUTH_REJECTED(), voiceStopReason(RealtimeException.Kind.AUTH))
+        assertEquals(CallMsg.VOICE_QUOTA_REACHED(), voiceStopReason(RealtimeException.Kind.RATE_LIMITED))
+        assertEquals(CallMsg.VOICE_CONNECTION_UNAVAILABLE(), voiceStopReason(RealtimeException.Kind.TIMEOUT))
+        assertEquals(CallMsg.VOICE_BACKPRESSURE(), voiceStopReason(RealtimeException.Kind.BACKPRESSURE))
+        assertEquals(CallMsg.VOICE_SERVICE_STOPPED(), voiceStopReason(RealtimeException.Kind.PROVIDER))
         assertEquals(CallMsg.VOICE_AUTH_REJECTED(), voiceStopReason(VoiceErrorCategory.AUTH_FAILED))
         assertEquals(CallMsg.VOICE_CONNECTION_UNAVAILABLE(), voiceStopReason(VoiceErrorCategory.NETWORK))
         assertEquals(CallMsg.VOICE_SERVICE_STOPPED(), voiceStopReason(VoiceErrorCategory.PROTOCOL_ERROR))
 
-        assertEquals(CallMsg.VOICE_AUTH_INVALID(), voiceTestFailure(VolcRealtimeException.Kind.AUTH))
+        assertEquals(CallMsg.VOICE_AUTH_INVALID(), voiceTestFailure(RealtimeException.Kind.AUTH))
         assertEquals(CallMsg.VOICE_RATE_LIMITED(), voiceTestFailure(VoiceErrorCategory.RATE_LIMITED))
-        assertEquals(CallMsg.VOICE_TIMEOUT(), voiceTestFailure(VolcRealtimeException.Kind.TIMEOUT))
-        assertEquals(CallMsg.VOICE_CONNECT_FAILED(), voiceTestFailure(VolcRealtimeException.Kind.PROVIDER))
+        assertEquals(CallMsg.VOICE_TIMEOUT(), voiceTestFailure(RealtimeException.Kind.TIMEOUT))
+        assertEquals(CallMsg.VOICE_CONNECT_FAILED(), voiceTestFailure(RealtimeException.Kind.PROVIDER))
         assertEquals(CallMsg.VOICE_CONNECT_FAILED(), voiceTestFailure(VoiceErrorCategory.NETWORK))
     }
 }

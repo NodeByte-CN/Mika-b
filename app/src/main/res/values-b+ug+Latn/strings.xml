@@ -10,7 +10,6 @@
     <string name="takeover_reason_payment">Pul tölesh</string>
     <string name="takeover_reason_decision">Siz qarar qilishingiz kërek</string>
     <string name="takeover_handed_over_hint">Bu ep asasiy ëkran\'gha qoyuldi. Bir terep qilip bolghandin këyin «bir terep qilip boldum» ni chëking; eger ishni özingiz püttürüp bolghan bolsingiz, «özüm qilip boldum» ni chëking.</string>
-    <string name="takeover_web_busy">Tengshekte tor bëketke kiriliwatidu, awwal u yerde «tamam» ni chëkip, andin «özüm bir terep qilimen» ni chëking.</string>
     <string name="takeover_move_to_main_failed">Epni asasiy ëkran\'gha yötkigili bolmidi, «özüm bir terep qilimen» ni yene bir qëtim chëkip sinang.</string>
     <string name="takeover_move_back_failed">Epni Mukaning ëkranigha qayturghili bolmidi, yene bir qëtim chëkip sinang.</string>
     <string name="action_take_over">Özüm bir terep qilimen</string>

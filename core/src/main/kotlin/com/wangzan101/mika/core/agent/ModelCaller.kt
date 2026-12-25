@@ -31,7 +31,7 @@ import kotlinx.serialization.json.contentOrNull
 
 /**
  * 一次模型调用:历史只追加,估算越过触发点才压缩一次([ContextCompressor],完整历史不动)、主模型一时的故障按 [retry] 重试、上下文超长时压得更狠再发一次,
- * lightSteps 打开时按 [router] 在大小模型之间分工(轻量模型出错不重试,这一步直接改问主模型)。每个任务开始时 [reset]。
+ * 有 [router] 时在大小模型之间分工(轻量模型出错不重试,这一步直接改问主模型)。每个任务开始时 [reset]。
  *
  * 主模型、轻量模型都可以是模型组([ModelPool]):一次调用按成员能力和策略选一个,失败按 [FailoverPolicy] 换下一个;
  * 每个成员各有一份压缩状态、用量锚点,换成员时用 [viewFor] 去掉别家模型的私有数据。
@@ -40,7 +40,6 @@ internal class ModelCaller(
     private val model: ChatModel,
     private val tools: ToolDispatcher,
     private val router: ModelRouter?,
-    private val flags: SpeedFlags,
     private val retry: RetryPolicy,
     private val emit: (RunEvent) -> Unit,
     private val now: () -> Long,
@@ -125,11 +124,11 @@ internal class ModelCaller(
     private fun requestTokens(messages: List<Message>, using: ChatModel, overhead: Int, scale: Double): Int =
         UsageMeter.of(messages, overhead, scale) { m -> anchors[m]?.takeIf { it.first === using }?.second }
 
-    /** 本任务里分工是否在起作用:开关打开、轻量模型能接手机步、没因不可恢复的错误停用。 */
-    private val routing: Boolean get() = flags.lightSteps && router?.active == true
+    /** 本任务里分工是否在起作用:轻量模型能接手机步、没因不可恢复的错误停用。 */
+    private val routing: Boolean get() = router?.active == true
 
-    /** 开了分工就在运行记录里记每次调用的模型和角色(停用之后也记,便于对比)。 */
-    val recordRoles: Boolean get() = flags.lightSteps && router != null
+    /** 有分工就在运行记录里记每次调用的模型和角色(停用之后也记,便于对比)。 */
+    val recordRoles: Boolean get() = router != null
 
     fun roleOf(m: ChatModel) = if (router?.isLight(m) == true) ROLE_LIGHT else ROLE_MAIN
 

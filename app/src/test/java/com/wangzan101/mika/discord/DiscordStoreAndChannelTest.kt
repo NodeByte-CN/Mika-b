@@ -1,5 +1,6 @@
 package com.wangzan101.mika.discord
 
+import com.wangzan101.mika.channel.PendingChannelMessage
 import com.wangzan101.mika.core.cap.discord.DiscordApi
 import com.wangzan101.mika.core.cap.discord.DiscordAttachment
 import com.wangzan101.mika.core.cap.discord.DiscordMessage
@@ -124,8 +125,8 @@ class DiscordStoreAndChannelTest {
         assertFalse(store.canUnlock(ChannelPeer(DiscordChannel.ID, "other", "dm1")))
         assertFalse(store.canUnlock(ChannelPeer("wechat", "owner1", "dm1")))
 
-        assertNotNull(store.journal("m1", peer, "hello"))
-        assertNull(store.journal("m1", peer, "hello"))
+        assertTrue(store.journal(PendingChannelMessage("m1", peer, "hello")))
+        assertFalse(store.journal(PendingChannelMessage("m1", peer, "hello")))
         store.acknowledge("m1")
         assertTrue(store.hasMessage("m1"))
 

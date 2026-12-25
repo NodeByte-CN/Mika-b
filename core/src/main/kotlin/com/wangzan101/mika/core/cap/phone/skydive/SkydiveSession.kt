@@ -1,5 +1,6 @@
 package com.wangzan101.mika.core.cap.phone.skydive
 
+import com.wangzan101.mika.core.model.takeWhole
 import com.wangzan101.mika.core.screen.uistate.ActionResult
 import com.wangzan101.mika.core.screen.uistate.ScreenPort
 
@@ -60,7 +61,7 @@ class SkydiveSession(
             is Connected.Ok -> c.connection
         }
         fun outcome(end: SkydiveEnd, error: String? = null) = SkydiveOutcome(
-            end, log.toList(), executed, failed, said.toString().trim().take(MAX_SAID), conn.otherEvents, error, conn.sessionId, now() - started,
+            end, log.toList(), executed, failed, said.toString().trim().takeWhole(MAX_SAID), conn.otherEvents, error, conn.sessionId, now() - started,
         )
         conn.use {
             // 先说明这是手机(和实时操控页同一条说明),再交代要做的事

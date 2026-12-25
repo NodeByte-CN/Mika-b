@@ -9,8 +9,6 @@
     <string name="model_context_range">%1$d–%2$d token تولدۇرغىلى بولىدۇ</string>
     <string name="model_context_effective">كۈچكە ئىگە كۆزنەك %1$d · قوزغىتىش نۇقتىسى %2$d token</string>
     <string name="model_context_save_failed">تەڭشەكنى ساقلىغىلى بولمىدى، مودېلنى قايتا ئېچىپ يەنە سىناڭ.</string>
-    <string name="models_lead">ھەر بىر ئىشقا قايسى مودېلنى ئىشلىتىشنى «ئىشلىتىلىش» تىن تاللاڭ؛ مودېللار تۆۋەندە ئۇلانغان مۇلازىمەت تەمىنلىگۈچىلەردىن كېلىدۇ.</string>
-    <string name="models_roles">ئىشلىتىلىش</string>
     <string name="models_providers">مۇلازىمەت تەمىنلىگۈچى</string>
     <plurals name="models_providers_count">
         <item quantity="one">%1$d تەمىنلىگۈچى</item>
@@ -39,7 +37,6 @@
     <string name="models_list_failed">مودېللارنى تىزىش مەغلۇپ بولدى</string>
     <string name="models_url">ئادرېس</string>
     <string name="models_key_saved">ساقلاندى</string>
-    <string name="models_change">ئالماشتۇرۇش</string>
     <string name="models_change_key">API Key نى ئالماشتۇرۇش</string>
     <string name="save">ساقلاش</string>
     <string name="models_models">مودېل</string>

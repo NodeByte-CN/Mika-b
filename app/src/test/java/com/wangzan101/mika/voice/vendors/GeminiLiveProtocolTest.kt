@@ -2,7 +2,7 @@ package com.wangzan101.mika.voice.vendors
 
 import java.util.Base64
 import java.util.concurrent.CopyOnWriteArrayList
-import com.wangzan101.mika.calls.VolcRealtimeEvent
+import com.wangzan101.mika.calls.RealtimeEvent
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
@@ -142,18 +142,18 @@ class GeminiLiveProtocolTest {
         val socket = RecordingWebSocket()
         val response = Response.Builder().request(socket.request()).protocol(Protocol.HTTP_1_1)
             .code(101).message("Switching Protocols").build()
-        val events = Channel<VolcRealtimeEvent>(Channel.UNLIMITED)
+        val events = Channel<RealtimeEvent>(Channel.UNLIMITED)
         val collector = launch { session.events.collect { events.send(it) } }
         try {
             session.listener.onOpen(socket, response)
             session.listener.onMessage(socket, """{"setupComplete":{}}""")
             session.listener.onMessage(socket, """{"toolCall":{"functionCalls":[{"id":"c1","name":"dispatch_task","args":{}},{"id":"c2","name":"open_app","args":{}}]}}""")
-            assertEquals(VolcRealtimeEvent.UserSpeaking, withTimeout(1_000) { events.receive() })
-            assertEquals("c1", (withTimeout(1_000) { events.receive() } as VolcRealtimeEvent.FunctionCall).callId)
-            assertEquals("c2", (withTimeout(1_000) { events.receive() } as VolcRealtimeEvent.FunctionCall).callId)
+            assertEquals(RealtimeEvent.UserSpeaking, withTimeout(1_000) { events.receive() })
+            assertEquals("c1", (withTimeout(1_000) { events.receive() } as RealtimeEvent.FunctionCall).callId)
+            assertEquals("c2", (withTimeout(1_000) { events.receive() } as RealtimeEvent.FunctionCall).callId)
 
             session.listener.onMessage(socket, """{"toolCallCancellation":{"ids":["c1"]}}""")
-            assertEquals(setOf("c1"), (withTimeout(1_000) { events.receive() } as VolcRealtimeEvent.ToolCallCancellation).callIds)
+            assertEquals(setOf("c1"), (withTimeout(1_000) { events.receive() } as RealtimeEvent.ToolCallCancellation).callIds)
             assertFalse(session.sendToolResult("c1", buildJsonObject { put("ok", true) }))
             assertTrue(session.sendToolResult("c2", buildJsonObject { put("ok", true) }))
             assertEquals(1, socket.sent.count { it.contains("\"toolResponse\"") })

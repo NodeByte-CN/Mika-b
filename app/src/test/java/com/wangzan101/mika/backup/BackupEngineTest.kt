@@ -1156,6 +1156,20 @@ class BackupEngineTest {
         assertEquals(emptyList<BackupManifest>(), reported)
     }
 
+    /** 上次导出或导入做到一半进程被杀:暂存目录(里面是解开的明文)留在盘上——启动时清一次,不必等下次进备份页;别的目录不动。 */
+    @Test fun staleSpoolLeftByAKilledProcessIsRemovedAtStartup() {
+        val cache = tmp.newFolder("cache")
+        val stale = File(cache, "mika-backup-123").apply { mkdir() }
+        File(stale, BackupEngine.PROVIDER_KEYS_PATH).apply { parentFile.mkdirs() }.writeText("{}")
+        val kept = File(cache, "other-cache").apply { mkdir() }.resolve("keep.bin").apply { writeText("x") }
+        BackupEngine.cleanStaleSpool(cache)
+        assertFalse(stale.exists())
+        assertTrue(kept.exists())
+        // 没有残留、或目录还不存在时不出错
+        BackupEngine.cleanStaleSpool(cache)
+        BackupEngine.cleanStaleSpool(File(cache, "missing"))
+    }
+
     /** 导入边解压边查累计大小:一个解开后超限的条目(压缩包本身很小)解到上限就停,盘上的数据不动,暂存目录不留东西。 */
     @Test fun importStopsUnpackingAtTheLimitAndLeavesNoSpool() {
         val srcFiles = tmp.newFolder("bomb-src-files")

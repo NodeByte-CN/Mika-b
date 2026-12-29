@@ -144,6 +144,11 @@ class BackupEngine(
         const val MAX_BACKUP_BYTES: Long = 128L * 1024 * 1024
         private const val MANIFEST_PATH = "manifest.json"
         private const val SPOOL_PREFIX = "mika-backup-"
+
+        /** [root] 里上次导出或导入做到一半进程被杀留下的暂存目录(里面是解开的明文)都删掉;启动时清一次,不必等下次进备份页。 */
+        internal fun cleanStaleSpool(root: File) {
+            root.listFiles { f -> f.name.startsWith(SPOOL_PREFIX) }?.forEach { it.deleteRecursively() }
+        }
         internal const val PROVIDER_KEYS_PATH = "settings/provider-keys.json"
         internal const val PROVIDER_HEADERS_PATH = "settings/provider-headers.json"
         internal const val PROVIDER_KEYS_ALIAS = "mika-provider-keys"
@@ -343,8 +348,8 @@ class BackupEngine(
 
     /** 建一个临时目录给 [block] 暂存条目，出来就删（里面是解开的明文）。 */
     private fun <T> withSpool(block: (File) -> T): T {
-        // 上次做到一半进程被杀留下的暂存先清掉
-        spoolRoot?.listFiles { f -> f.name.startsWith(SPOOL_PREFIX) }?.forEach { it.deleteRecursively() }
+        // 上次做到一半进程被杀留下的暂存先清掉(启动时也清一次,见 [cleanStaleSpool])
+        spoolRoot?.let(::cleanStaleSpool)
         val spool = (spoolRoot?.also { it.mkdirs() }?.let { Files.createTempDirectory(it.toPath(), SPOOL_PREFIX) }
             ?: Files.createTempDirectory(SPOOL_PREFIX)).toFile()
         try {

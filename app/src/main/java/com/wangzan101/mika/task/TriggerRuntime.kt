@@ -23,7 +23,9 @@ import com.wangzan101.mika.core.run.DeliveryState
 import com.wangzan101.mika.core.trigger.TriggerStore
 import com.wangzan101.mika.settings.SystemPermissions
 import com.wangzan101.mika.chat.ConversationStore
+import com.wangzan101.mika.core.agent.DeskTurn
 import com.wangzan101.mika.core.agent.Turn
+import com.wangzan101.mika.cap.sandbox.SharedFile
 import com.wangzan101.mika.ui.MainActivity
 import com.wangzan101.mika.core.trigger.Scheduled
 import com.wangzan101.mika.core.trigger.TriggerDefinition
@@ -357,7 +359,9 @@ object TriggerRuntime {
         val conversations = ConversationStore.shared(context)
         val runId = SCHEDULE_FAILED_RUN_PREFIX + key
         if (!conversations.hasRun(trigger.threadId, runId)) {
-            conversations.append(trigger.threadId, Turn(trigger.goal, message, "failed", runId = runId))
+            val turn = Turn(trigger.goal, message, "failed", runId = runId)
+            conversations.append(trigger.threadId, turn)
+            if (trigger.miniappFeed == null) reportScheduled(conversations, trigger.threadId, turn)
         }
         notifyLocal(context, trigger.threadId, key, tr(R.string.trigger_not_started), message)
     }
@@ -449,10 +453,12 @@ internal fun recordReminder(
     }
     val outcome = reason?.let { "$it\n$text" } ?: text
     val existing = conversations.turns(trigger.threadId).firstOrNull { it.runId == runId }
+    val turn = Turn(trigger.goal, outcome, status, runId = runId)
     if (existing == null) {
-        conversations.append(trigger.threadId, Turn(trigger.goal, outcome, status, runId = runId), runEpoch = epoch)
+        if (conversations.append(trigger.threadId, turn, runEpoch = epoch)) reportScheduled(conversations, trigger.threadId, turn)
     } else if (existing.status == "unverified" && result != DeliveryState.Pending) {
         conversations.updateTurn(trigger.threadId, runId) { it.copy(outcome = outcome, status = status) }
+        reportScheduled(conversations, trigger.threadId, turn)
     }
     store.mark(key, state, reason)
     if (state == TriggerWindowState.Delivered) store.retireDeliveredOneShots()
@@ -489,8 +495,30 @@ internal fun writeUncertainTurn(
     val runId = SCHEDULE_UNCERTAIN_RUN_PREFIX + key
     if (conversations.hasRun(threadId, runId)) return
     val epoch = runs.lastOrNull { it.triggerWindowKey == key }?.epoch
-    conversations.append(threadId, Turn(goal, message, "unverified", runId = runId), runEpoch = epoch)
+    val turn = Turn(goal, message, "unverified", runId = runId)
+    if (conversations.append(threadId, turn, runEpoch = epoch)) reportScheduled(conversations, threadId, turn)
 }
+
+/**
+ * 定时任务这一次的结果 [turn] 已记进计划所在的对话 [threadId]。在聊天里建的计划挂在前台派出的子对话下,子对话不进列表、也搜不到
+ * (见 [ConversationStore.shownConversation]),所以在它所属的那条聊天里也写一行汇报,带上做的是什么。
+ * 任务照旧在子对话里跑(它的工作区和上文都在那里)。计划就在看得见的对话里时什么都不做;同一次再来时更新那一行。
+ */
+internal fun reportScheduled(conversations: ConversationStore, threadId: String, turn: Turn, files: List<SharedFile> = emptyList()) {
+    val parent = conversations.availableDeskParent(threadId) ?: return
+    val runId = DeskTurn.RUN_PREFIX + (turn.runId ?: return)
+    val result = if (turn.status == "cancelled") tr(R.string.desk_report_cancelled) else turn.outcome
+    val text = tr(R.string.desk_report_line, turn.userText.takeWhole(SCHEDULE_NAME_CHARS), "\n\n" + result)
+    if (conversations.hasRun(parent, runId)) {
+        conversations.updateTurn(parent, runId) { it.copy(outcome = text) }
+        return
+    }
+    conversations.append(parent, Turn("", text, DeskTurn.REPORT_STATUS, runId = runId, deskTasks = listOf(threadId),
+        miniapps = turn.miniapps, photos = turn.photos, videos = turn.videos, audios = turn.audios), files)
+}
+
+/** 汇报那一行里,计划要做的事最多写这么多字。 */
+private const val SCHEDULE_NAME_CHARS = 80
 
 /** 准时闹钟权限的引导:没开时只主动提醒一次,之后在定时任务页一直写明。 */
 object ExactAlarmGuide {

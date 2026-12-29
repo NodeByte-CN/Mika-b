@@ -66,10 +66,12 @@ class TelegramChannel(
         sendImage = { account, image -> sendImage(account, peer, image) },
         sendText = { account, text ->
             val chat = chatOf(peer, account)
+            // 话题群里落回发消息的那个话题(Discord、Slack 留在原串是同一个意思);不是话题群时为 null、不发
+            val topic = store.lastTopic(peer)
             if (delivery is Delivery.Progress) {
-                runCatching { api.sendChatAction(account.botToken, chat, "typing") }
+                runCatching { api.sendChatAction(account.botToken, chat, "typing", topic) }
             }
-            api.sendMessage(account.botToken, chat, text)
+            api.sendMessage(account.botToken, chat, text, topic)
         },
         afterText = { account, sentId ->
             placeholders.sent(delivery, sentId)
@@ -88,7 +90,7 @@ class TelegramChannel(
             return SendOutcome.Failed
         }
         if (!store.accepts(peer, account)) return SendOutcome.Failed
-        api.sendPhoto(account.botToken, chatOf(peer, account), bytes, photoFileName(delivery))
+        api.sendPhoto(account.botToken, chatOf(peer, account), bytes, photoFileName(delivery), messageThreadId = store.lastTopic(peer))
         return SendOutcome.Delivered
     }
 
@@ -219,6 +221,8 @@ class TelegramChannel(
             else -> return true
         }
 
+        // 话题群里回复要落回发消息的那个话题:结果、提问在轮次结束后才送来,那时只剩账本里记的
+        store.rememberTopic(peer, parts.firstNotNullOfOrNull { it.topicId })
         val rawText = composePromptText(body, quotedText)
         val askId = inbox.inputAskId(peer.threadId)
         val directImages = parts.mapNotNull { directImageOf(it) }

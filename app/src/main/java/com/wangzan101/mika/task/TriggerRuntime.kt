@@ -34,7 +34,6 @@ import com.wangzan101.mika.core.trigger.ConditionOutcome
 import com.wangzan101.mika.core.trigger.TriggerSnapshot
 import com.wangzan101.mika.core.trigger.TriggerWindow
 import com.wangzan101.mika.core.trigger.TriggerWindowState
-import com.wangzan101.mika.core.trigger.rescheduledTo
 import com.wangzan101.mika.core.trigger.TriggerEdit
 import com.wangzan101.mika.core.trigger.EditedSchedule
 import com.wangzan101.mika.core.trigger.afterCheck
@@ -206,9 +205,7 @@ object TriggerRuntime {
 
     @Synchronized fun reschedule(context: Context, id: String, nextAtMs: Long) {
         val store = store(context)
-        store.get(id)?.let { trigger ->
-            store.upsert(trigger.rescheduledTo(nextAtMs, store.windows()))
-        }
+        store.reschedule(id, nextAtMs)
         engine(context, store).rearm(System.currentTimeMillis())
     }
 
@@ -503,10 +500,12 @@ internal fun writeUncertainTurn(
  * 定时任务这一次的结果 [turn] 已记进计划所在的对话 [threadId]。在聊天里建的计划挂在前台派出的子对话下,子对话不进列表、也搜不到
  * (见 [ConversationStore.shownConversation]),所以在它所属的那条聊天里也写一行汇报,带上做的是什么。
  * 任务照旧在子对话里跑(它的工作区和上文都在那里)。计划就在看得见的对话里时什么都不做;同一次再来时更新那一行。
+ * 运行记录没开出来的那一轮(没配主模型,或运行记录开不起来、任务照跑)没有 [Turn.runId]:拿 [runKey] 顶上,这一行照样写。
  */
-internal fun reportScheduled(conversations: ConversationStore, threadId: String, turn: Turn, files: List<SharedFile> = emptyList()) {
+internal fun reportScheduled(conversations: ConversationStore, threadId: String, turn: Turn, files: List<SharedFile> = emptyList(), runKey: String? = null) {
     val parent = conversations.availableDeskParent(threadId) ?: return
-    val runId = DeskTurn.RUN_PREFIX + (turn.runId ?: return)
+    // 运行记录没开出来的那一轮(没配主模型,或运行记录开不起来、任务照跑)没有编号:拿运行自己的编号顶上,这一行照样写
+    val runId = DeskTurn.RUN_PREFIX + (turn.runId ?: runKey?.let { NO_RECORD_RUN_PREFIX + it } ?: return)
     val result = if (turn.status == "cancelled") tr(R.string.desk_report_cancelled) else turn.outcome
     val text = tr(R.string.desk_report_line, turn.userText.takeWhole(SCHEDULE_NAME_CHARS), "\n\n" + result)
     if (conversations.hasRun(parent, runId)) {
@@ -519,6 +518,9 @@ internal fun reportScheduled(conversations: ConversationStore, threadId: String,
 
 /** 汇报那一行里,计划要做的事最多写这么多字。 */
 private const val SCHEDULE_NAME_CHARS = 80
+
+/** 没有运行记录的那一轮,汇报行的编号用它加运行自己的编号;下面同样没有运行记录可看。 */
+private const val NO_RECORD_RUN_PREFIX = "no-record:"
 
 /** 准时闹钟权限的引导:没开时只主动提醒一次,之后在定时任务页一直写明。 */
 object ExactAlarmGuide {

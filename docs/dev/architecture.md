@@ -620,7 +620,7 @@ REST 和长连接都经 `NetProxy`。
   有的服务商要求每段对话带一个固定的会话号(据此路由、复用提示词缓存,不带就拒绝):预设用 `ProviderPreset.sessionHeader` 声明头名(「OpenCode Go」的 `x-opencode-session`、xAI 的 `x-grok-conv-id`),连上时记在服务商上(`Provider.sessionHeader`,存在 `providers.json` 的 `services[].sessionHeader`;旧版本存下的没有这一项,读入时按地址对得上的预设补上)。
   没声明的服务商不在头里发会话号,代码里不按服务商名字判断。
   会话号是 `ModelSession.of(对话 id)`(UUID v3,不可逆,不把对话 id 本身发出去):`TaskEnvironment` 的三个模型工厂多一个 `ModelSession` 参数,`TaskRun` 按自己的对话建出主、轻量、看图模型,结局判定、停止后的交代都用这几个,`TaskService` 起对话标题时也按同一个对话 id 取;同一段对话里每次运行、每个旁路调用的会话号都一样,换一段对话就不同。
-  会话号另外不论服务商声没声明都写进请求体:Chat Completions 和 Responses 发 `prompt_cache_key`(`ClientSetup.promptCacheKey`)。OpenAI 一系按提示词开头加这个键路由,Mika 所有用户的系统提示词和工具都一样,不带键时同一段对话的各步落在不同机器上,缓存几乎不中(#1500)。不认这个字段的服务端回 400(Chat Completions 也认 422)点了名时去掉再发,这个模型之后不带,和 `parallel_tool_calls` 同一套(`OptionalFields`,四种协议共用)。报错认不出原因、也没说是哪个字段时(#1616),把还没被接受过的可选字段全去掉再发一次:仍失败就报最初的错、什么都不记;成了之后每次请求试着加回一个,只有真不认的那个一直不带。
+  会话号另外不论服务商声没声明都写进请求体:Chat Completions 和 Responses 发 `prompt_cache_key`(`ClientSetup.promptCacheKey`)。OpenAI 一系按提示词开头加这个键路由,Mika 所有用户的系统提示词和工具都一样,不带键时同一段对话的各步落在不同机器上,缓存几乎不中(#1500)。不认这个字段的服务端回 400 或 422、点了名时去掉再发,这个模型之后不带,和 `parallel_tool_calls` 同一套(`OptionalFields`,四种协议共用)。报错认不出原因、也没说是哪个字段时(#1616),把还没被接受过的可选字段全去掉再发一次:仍失败就报最初的错、什么都不记;成了之后每次请求试着加回一个,只有真不认的那个一直不带。
   不属于任何对话的请求(列模型、连接测试)每次用 `ModelSession.fresh()` 的新号。
 - **明文 http**(`res/xml/network_security_config.xml`,清单里 `networkSecurityConfig` 引用):用户自己在本机、局域网跑的模型服务多半只有 http,所以整个 App 允许明文(`base-config cleartextTrafficPermitted="true"`),证书信系统的和用户自己装的(企业内网自签的模型服务要靠它)。
   代码里没有别处拒绝 http:`ModelCatalog` 和适配器只要求是合法的 http(s) 地址,添加表单只要求以 `http://` 或 `https://` 开头。

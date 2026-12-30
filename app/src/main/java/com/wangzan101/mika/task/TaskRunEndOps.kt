@@ -191,7 +191,7 @@ internal fun TaskService.recordTurn(store: ConversationStore, run: TaskRun, end:
         val saved = store.append(run.conversationId, turn, files, runEpoch = run.conversationEpoch)
         // 定时跑的,用户打开的那条聊天里也要有;前台正跟着这次运行时由它汇报,数据来源的结果写进小应用、不进聊天
         if (saved && run.triggerWindowKey != null && run.miniappFeed == null &&
-            !(application as com.wangzan101.mika.MikaApp).deskReportsEnding(run.key, end)) reportScheduled(store, run.conversationId, turn, files)
+            !(application as com.wangzan101.mika.MikaApp).deskReportsEnding(run.key, end)) reportScheduled(store, run.conversationId, turn, files, run.key)
     }
         .onFailure { MikaLog.w(TAG, "could not save conversation turn", it) }
 }

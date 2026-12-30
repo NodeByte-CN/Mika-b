@@ -55,6 +55,23 @@ class TriggerRuntimeTest {
         assertTrue((task.status as ExchangeStatus.Done).unverifiedLine != null)
     }
 
+    /** 运行记录没开出来就收尾的定时运行(没配主模型,或运行记录开不起来)那一轮没有编号:所属聊天里也要有这一行。 */
+    @Test fun aScheduledRunWithoutARunRecordStillLeavesItsReportLine() = runBlocking {
+        val conversations = ConversationStore(tmp.newFolder())
+        val chat = conversations.newConversation()
+        conversations.append(chat, Turn("每天早上看新闻", "好的", "desk", runId = "desk:1"))
+        val child = conversations.newConversation()
+        conversations.setDeskParent(child, chat)
+
+        val failed = Turn("看新闻", "没配置主模型", "failed", runId = null)
+        conversations.append(child, failed)
+        reportScheduled(conversations, child, failed, runKey = "run-1")
+
+        assertEquals(listOf(chat), conversations.listPage(0, 10).map { it.id })
+        assertEquals(listOf("看新闻：\n\n没配置主模型"), conversations.turns(chat).drop(1).map { it.outcome })
+        assertEquals("desk:no-record:run-1", conversations.turns(chat).last().runId)
+    }
+
     /** 在聊天里建的计划挂在隐藏的子对话下:结果也写进看得见的那条聊天,搜得到;同一次只有一行,回执到了就更新(#1634)。 */
     @Test fun scheduledResultsAlsoShowInTheChatThatOwnsTheHiddenConversation() = runBlocking {
         val conversations = ConversationStore(tmp.newFolder())

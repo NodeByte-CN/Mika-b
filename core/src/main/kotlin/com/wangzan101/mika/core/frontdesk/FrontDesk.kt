@@ -2,6 +2,7 @@ package com.wangzan101.mika.core.frontdesk
 
 import com.wangzan101.mika.core.agent.RunProgress
 import com.wangzan101.mika.core.agent.TaskState
+import com.wangzan101.mika.core.agent.TaskTodo
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.Channel
@@ -49,6 +50,7 @@ data class DeskTaskView(
     val jumpTo: String? = null,
     /** 卡片只列实际做过的事;任务板的 [steps] 还包含任务自己报的进度和提问。 */
     val actions: List<DeskStep> = emptyList(),
+    val todos: List<TaskTodo> = emptyList(),
 )
 
 /**
@@ -192,14 +194,15 @@ class FrontDesk(
             }
             val steps = if (moving && line != null && recorded.lastOrNull()?.text != line) recorded + DeskStep(line, now) else recorded
             val startedAt = old?.startedAt ?: now.takeIf { phase != DeskTaskPhase.Queued }
-            val changed = old == null || old.state != phase || old.line != line || old.need != need || added.isNotEmpty()
+            val todos = (state as? TaskState.Running)?.todos ?: old?.todos.orEmpty()
+            val changed = old == null || old.todos != todos || old.state != phase || old.line != line || old.need != need || added.isNotEmpty()
             val view = DeskTaskView(
                 taskId, title, phase, line, null,
                 goal = old?.goal ?: ledger.get(taskId)?.words?.ifBlank { null },
                 startedAt = startedAt, steps = steps, need = need,
                 updatedAt = if (changed) now else old!!.updatedAt,
                 jumpTo = (state as? TaskState.Held)?.reason?.takeIf { it.waitingSeat }?.ref,
-                actions = actions,
+                actions = actions, todos = todos,
             )
             val replaced = if (old != null) list.map { if (it.taskId == taskId) view else it } else list + view
             // 一件任务开始会让后面排队的往前挪,排队位置每次都整体重取。

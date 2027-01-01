@@ -2,6 +2,7 @@ package com.wangzan101.mika.settings
 
 import com.wangzan101.mika.core.cap.mcp.McpCatalog
 import com.wangzan101.mika.core.cap.mcp.McpCatalogParser
+import com.wangzan101.mika.core.cap.mcp.McpPresetResolver
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -9,6 +10,19 @@ import java.io.File
 
 class McpCatalogAssetsTest {
     private fun bundled(): McpCatalog = McpCatalogAssets.parse(File("src/main/assets/mcp/catalog.json").readText())
+
+    @Test fun workspacePresetsSendOnlyTheAccessTokenToTheMatchingOfficialEndpoint() {
+        val byId = bundled().presets.associateBy { it.id }
+        val resolver = McpPresetResolver()
+        for ((id, service) in mapOf("google-drive" to "drive", "google-docs" to "docs", "gmail" to "gmail")) {
+            val preset = byId.getValue(id)
+            assertTrue(preset.fields.single().secret)
+            assertTrue(runCatching { resolver.resolve(preset, emptyMap()) }.isFailure)
+            val request = resolver.resolve(preset, mapOf("token" to "test-only"))
+            assertEquals("https://${service}mcp.googleapis.com/mcp/v1", request.url)
+            assertEquals(mapOf("Authorization" to "Bearer test-only"), request.headers)
+        }
+    }
 
     @Test fun bundledCatalogHasUniqueUsablePresets() {
         // 远程预设只收厂商托管的真实 MCP 端点(tools/mcp/check_catalog.py --online 探测通过),不凑数量。
@@ -48,14 +62,29 @@ class McpCatalogAssetsTest {
         }
     }
 
-    @Test fun filesystemFamilyStdioPresetsDeclareAServeDirectory() {
-        // server-filesystem / server-everything 启动必须给「允许访问的目录」参数,否则进程直接退出。
+    @Test fun filesystemStdioPresetDeclaresServeDirectoryAndEverythingDoesNot() {
         val byId = bundled().presets.associateBy { it.id }
-        for (id in listOf("filesystem", "everything")) {
-            val preset = byId.getValue(id)
-            assertEquals("$id: transport", "stdio", preset.transport)
-            assertTrue("$id must declare a directory argument, got ${preset.command}",
-                preset.command.size >= 2 && preset.command.drop(1).any { it.startsWith("/") })
+        // server-filesystem requires an allowed directory argument (e.g. /workspace).
+        val fs = byId.getValue("filesystem")
+        assertEquals("filesystem: transport", "stdio", fs.transport)
+        assertTrue("filesystem must declare a directory argument, got ${fs.command}",
+            fs.command.size >= 2 && fs.command.drop(1).any { it.startsWith("/") })
+
+        // server-everything only accepts transport names (stdio|sse|streamableHttp), never /workspace.
+        val everything = byId.getValue("everything")
+        assertEquals("everything: transport", "stdio", everything.transport)
+        assertTrue("everything must not pass a workspace path or non-transport argument, got ${everything.command}",
+            everything.command.size == 1 || everything.command[1] in setOf("stdio", "sse", "streamableHttp"))
+
+        // slack requires both SLACK_BOT_TOKEN and SLACK_TEAM_ID.
+        val slackEnvNames = byId.getValue("slack").fields.map { it.name }.toSet()
+        assertTrue("slack must declare SLACK_BOT_TOKEN", "SLACK_BOT_TOKEN" in slackEnvNames)
+        assertTrue("slack must declare SLACK_TEAM_ID", "SLACK_TEAM_ID" in slackEnvNames)
+
+        // mysql requires all 5 MYSQL_* BaseSettings env vars.
+        val mysqlEnvNames = byId.getValue("mysql").fields.map { it.name }.toSet()
+        for (req in listOf("MYSQL_HOST", "MYSQL_PORT", "MYSQL_USER", "MYSQL_PASSWORD", "MYSQL_DATABASE")) {
+            assertTrue("mysql must declare $req", req in mysqlEnvNames)
         }
     }
 

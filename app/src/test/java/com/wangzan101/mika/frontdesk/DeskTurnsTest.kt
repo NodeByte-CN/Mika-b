@@ -8,8 +8,12 @@ import com.wangzan101.mika.core.frontdesk.DeskBrain
 import com.wangzan101.mika.core.frontdesk.DeskLedger
 import com.wangzan101.mika.core.frontdesk.DeskTaskPort
 import com.wangzan101.mika.core.frontdesk.DeskToolExecutor
+import com.wangzan101.mika.core.frontdesk.DeskTools
 import com.wangzan101.mika.core.frontdesk.DispatchOutcome
 import com.wangzan101.mika.core.frontdesk.ReplyContext
+import com.wangzan101.mika.core.run.Attendance
+import com.wangzan101.mika.core.run.RunOrigin
+import com.wangzan101.mika.core.run.RunProvenance
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.sync.withLock
@@ -18,6 +22,8 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertSame
@@ -42,6 +48,11 @@ class DeskTurnsTest {
 
     private class SaysBrain(val words: String) : DeskBrain {
         val seeded = mutableListOf<List<Turn>>()
+        var boundary = 0
+        override fun seed(prior: List<Turn>, foldBefore: Int) {
+            boundary = foldBefore
+            seed(prior)
+        }
         override suspend fun reply(userText: String, ctx: ReplyContext) { ctx.say(words) }
         override suspend fun lateResult(name: String, result: JsonObject, ctx: ReplyContext) {}
         override suspend fun notice(text: String, ctx: ReplyContext) {}
@@ -53,6 +64,20 @@ class DeskTurnsTest {
         store, { id, words -> DeskToolExecutor(NoPort, DeskLedger(), words, { 0L }, id) }, { _, _ -> },
         backgroundScope, StandardTestDispatcher(testScheduler),
     )
+
+    @Test fun eachNewBrainUsesTheSavedFoldWithoutLosingTheOriginalWords() = runTest {
+        val store = ConversationStore(tmp.newFolder())
+        repeat(4) { store.append("c", Turn("question $it", "字".repeat(900), DeskTurn.STATUS, runId = "r$it", atMs = it.toLong())) }
+        val line = turns(store).line("c")
+        assertEquals(ConversationStore.FoldResult.Saved, store.compactDeskHistory("c"))
+        repeat(2) { n ->
+            val brain = SaysBrain("ok")
+            line.queue.withLock { line.reply(brain, "follow-up", "reply$n", 8L + n, object : DeskTurnSink {}) }
+            assertEquals(2, brain.boundary)
+            assertEquals("question 0", brain.seeded.single().first().userText)
+            assertEquals(4 + n, brain.seeded.single().size)
+        }
+    }
 
     @Test fun externalWriteFailureIsVisibleWithoutLosingLocalUiFallback() = runTest {
         // 用普通文件代替对话目录，让写入确定失败。
@@ -125,6 +150,28 @@ class DeskTurnsTest {
         assertEquals("已经开始了:点「我」进主页,读昵称和数据。", live[1])
     }
 
+    @Test fun aSilentSuccessfulRetryClearsOnlyTheSupersededRefusal() = runTest {
+        val store = ConversationStore(tmp.newFolder())
+        val line = turns(store).line("c")
+        val live = mutableListOf<String>()
+        val sink = object : DeskTurnSink { override suspend fun said(now: String) { live += now } }
+        suspend fun turn(id: String, correction: String) = line.queue.withLock {
+            val brain = object : DeskBrain by SaysBrain("") {
+                override suspend fun reply(userText: String, ctx: ReplyContext) {
+                    ctx.say("不能操作")
+                    ctx.nextRound()
+                    if (correction.isNotEmpty()) ctx.say(correction)
+                    ctx.retractRefusal("不能操作")
+                }
+            }
+            line.reply(brain, "打开微信", id, 1L, sink).spoken
+        }
+        assertEquals("", turn("d1", ""))
+        assertEquals(listOf("不能操作", ""), live)
+        assertEquals("", store.turns("c").single { it.runId == "d1" }.outcome)
+        assertEquals("正在打开", turn("d2", "正在打开"))
+    }
+
     // 删除后旧入口的迟到回话不写回;删后复用编号时换新入口,迟到的删除通知不把新入口丢掉
     @Test fun deletingAConversationDropsLateRepliesAndStartsAFreshLineWhenTheIdIsReused() = runTest {
         val store = ConversationStore(tmp.newFolder())
@@ -149,5 +196,97 @@ class DeskTurnsTest {
         assertEquals(listOf("定时结果", "新话"), store.turns("c").map { it.userText })
         // 迟到的删除通知只丢掉旧入口,新入口还在
         assertSame(fresh, turns.line("c"))
+    }
+
+    @Test fun externalDeskTurnsPropagateMcpProvenanceEvenOnSharedConversationLine() = runTest {
+        val store = ConversationStore(tmp.newFolder())
+        val seenProvenances = mutableListOf<RunProvenance>()
+        val recordingPort = object : DeskTaskPort by NoPort {
+            private var seq = 0
+            override fun dispatch(
+                words: String,
+                note: String,
+                parentConversation: String,
+                resultOf: String?,
+            ): DispatchOutcome = dispatch(words, note, parentConversation, resultOf, RunProvenance())
+
+            override fun dispatch(
+                words: String,
+                note: String,
+                parentConversation: String,
+                resultOf: String?,
+                provenance: RunProvenance,
+            ): DispatchOutcome {
+                seenProvenances += provenance
+                return DispatchOutcome.Started("task-${++seq}")
+            }
+
+            override suspend fun dispatchWithFiles(
+                parentConversation: String,
+                prepare: suspend (child: String) -> String?,
+            ): DispatchOutcome = dispatchWithFiles(parentConversation, RunProvenance(), prepare)
+
+            override suspend fun dispatchWithFiles(
+                parentConversation: String,
+                provenance: RunProvenance,
+                prepare: suspend (child: String) -> String?,
+            ): DispatchOutcome {
+                seenProvenances += provenance
+                return DispatchOutcome.Started("task-${++seq}")
+            }
+        }
+        val turns = DeskTurns(
+            store,
+            { id, words -> DeskToolExecutor(recordingPort, DeskLedger(), words, { 0L }, id) },
+            { _, _ -> },
+            backgroundScope,
+            StandardTestDispatcher(testScheduler),
+        )
+        val line = turns.line("shared")
+        val dispatchBrain = object : DeskBrain {
+            override suspend fun reply(userText: String, ctx: ReplyContext) {
+                ctx.callTool(
+                    DeskTools.DISPATCH,
+                    buildJsonObject {
+                        put("words", userText)
+                        put("title", "task")
+                    },
+                )
+            }
+            override suspend fun lateResult(name: String, result: JsonObject, ctx: ReplyContext) {}
+            override suspend fun notice(text: String, ctx: ReplyContext) {}
+            override fun remember(assistantText: String) {}
+            override fun seed(prior: List<Turn>) {}
+        }
+
+        // 1. Local UI turn gets RunOrigin.Ui / Attendance.Present
+        line.queue.withLock { line.reply(dispatchBrain, "local ui request", "ui-1", 1L, object : DeskTurnSink {}) }
+        // 2. External MCP turn on the SAME line gets RunOrigin.Mcp / Attendance.Reachable
+        line.queue.withLock {
+            line.reply(
+                dispatchBrain,
+                "remote mcp request",
+                "mcp-1",
+                2L,
+                object : DeskTurnSink {},
+                via = "Claude",
+                provenance = RunProvenance(RunOrigin.Mcp, Attendance.Reachable),
+            )
+        }
+        // 3. External MCP attachment dispatch also gets RunOrigin.Mcp / Attendance.Reachable
+        line.dispatchFiles(
+            line.remember("attached mcp file"),
+            "file.txt",
+            provenance = RunProvenance(RunOrigin.Mcp, Attendance.Reachable),
+        ) { "attached mcp file" }
+
+        assertEquals(
+            listOf(
+                RunProvenance(RunOrigin.Ui, Attendance.Present),
+                RunProvenance(RunOrigin.Mcp, Attendance.Reachable),
+                RunProvenance(RunOrigin.Mcp, Attendance.Reachable),
+            ),
+            seenProvenances,
+        )
     }
 }

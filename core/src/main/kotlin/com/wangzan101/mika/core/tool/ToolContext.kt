@@ -43,6 +43,8 @@ internal class ToolConfig(
     val personalSkills: com.wangzan101.mika.core.learn.skills.PersonalSkills? = null,
     /** 改 Mika 自己设置的白名单入口;为空时不提供 settings_list、settings_set。 */
     val selfConfig: com.wangzan101.mika.core.self.SelfConfig? = null,
+    /** Owner-only read-only self-debugging port; null omits all diag_* tools. */
+    val selfDiag: com.wangzan101.mika.core.self.SelfDiag? = null,
     /** 存下的运行记录;给了、而这个对话之前有记过运行的轮次时提供 history_read。 */
     val runRecords: com.wangzan101.mika.core.run.record.RunRecords? = null,
     /** 用户配置并启用的网页搜索;为空时不提供 web_search。 */
@@ -78,11 +80,13 @@ internal class ToolContext(
     /** 能跑技能脚本的能力;没有为 null。 */
     val scripts: BundledScripts?,
     val shots: Shots,
+    /** Per-run fix & live-probe loop guard (shared across parallel reads in the same run). */
+    val fixTracker: com.wangzan101.mika.core.self.FixAttemptTracker = com.wangzan101.mika.core.self.FixAttemptTracker(),
 ) {
     private val parts = HashMap<CapabilityKey<*>, Any>()
 
     /** 同轮读取共用端口和已有截图,调用编号、记忆候选等各存一份。 */
-    fun forRead(id: String) = ToolContext(config, EvidenceLog(), tools, scripts, shots).also {
+    fun forRead(id: String) = ToolContext(config, EvidenceLog(), tools, scripts, shots, fixTracker).also {
         it.parts.putAll(parts)
         it.callId = id
     }
@@ -99,7 +103,7 @@ internal class ToolContext(
     var appOpened = false
 
     /** 本次任务里 phone_type_text 用 ref 打字成功过的输入框 resourceId(phone_run 遇到同名的多个输入框时认这个)。 */
-    val typedResourceIds = LinkedHashSet<String>()
+    val typedResourceIds = LinkedHashSet<Pair<String, String>>() // (应用包名, resourceId)
     /** 本次调用的编号;页面脚本里的动作按它编号。 */
     var callId = ""
     /** 这次调用走到了哪个外部 MCP 连接器(配置里的名字);只在分发进入 MCP 操作期间非空,进运行记录。 */
@@ -154,6 +158,9 @@ internal class ToolContext(
 
     /** 这次调用里停留时轻轻滚了几下页面(见 [com.wangzan101.mika.core.screen.uistate.IdleScroll]);和 [pacedWaitMs] 一样每次调用清零,只进运行记录。 */
     var idleScrolls = 0
+
+    /** phone_collect 正在跑:里面只是滚动读同一个列表,能力可以按 App 决定这类滚动要不要补停留(见 PhoneCapability.collectSkipsDwell);跑完还原。 */
+    var collecting = false
 }
 
 /** 模型写的申报字段截短到界面原样显示得下。 */

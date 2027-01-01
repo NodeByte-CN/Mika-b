@@ -110,4 +110,12 @@
     <string name="tool_task_memory_timeline">Leer los pasos de una tarea anterior</string>
     <string name="tool_task_memory_step">Leer un paso de una tarea anterior</string>
     <string name="tool_update_directory_description">Actualizar descripción de carpeta</string>
+    <string name="tool_search_settings">Buscar ajustes</string>
+    <string name="tool_get_setting">Leer ajuste</string>
+    <string name="tool_diag_health">Comprobar estado de Mika</string>
+    <string name="tool_diag_failures">Listar fallos recientes</string>
+    <string name="tool_diag_run">Diagnosticar ejecución</string>
+    <string name="tool_diag_logs">Buscar en registros de Mika</string>
+    <string name="tool_diag_connection">Diagnosticar conexión</string>
+    <string name="tool_diag_config_snapshot">Leer instantánea de configuración</string>
 </resources>

@@ -92,7 +92,8 @@ internal fun DeskNeedCard(view: DeskTaskView, key: String, onAnswer: (String) ->
             options = if (asking && options.isNotEmpty()) ({
                 options.forEach { o -> MikaButton(o, { onAnswer(o) }, Modifier.fillMaxWidth(), kind = ButtonKind.Tonal, size = ButtonSize.Medium) }
             }) else null,
-            buttons = if (asking) null else ({
+            // 内嵌卡片已有任务级停止按钮。原消息不在列表时,独立的问题卡也要能取消。
+            buttons = if (asking && LocalNeedInline.current) null else ({
                 CardButton(stringResource(R.string.desk_need_stop), onClick = onCancel)
             }),
         )

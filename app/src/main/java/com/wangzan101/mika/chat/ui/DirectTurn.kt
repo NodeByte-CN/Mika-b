@@ -52,8 +52,13 @@ internal fun LazyListScope.directTurnHead(
         }
     }
     ex.steers.filterNot { it.state == com.wangzan101.mika.task.SteerState.Withdrawn }.forEach { n ->
-        item("m$index-${n.id}") {
-            JumpHighlight(highlightKey == "m$index-${n.id}", reduceMotion) { SteerSupplement(n.text) }
+        val key = "m$index-${n.id}"
+        item(key) {
+            JumpHighlight(highlightKey == key, reduceMotion) {
+                if (ex.status.isActive()) {
+                    UserBubble(n.text, conversationId, note = steerLabel(n.state, ex.status is ExchangeStatus.Paused), key = key)
+                } else SteerSupplement(n.text)
+            }
         }
     }
     if (directCardShown(ex)) item("s$index") {
@@ -117,7 +122,7 @@ private fun DirectTaskCard(
     TaskCard(
         key, "$conversationId/${ex.runId ?: key}", title, phase, line, ex.seatHolder?.let { to -> { vm.openConversation(to) } },
         ex.startedAt.takeIf { it > 0L && phase != DeskTaskPhase.Queued }, steps, reduceMotion,
-        onStop = vm::cancel, onDetail = onDetail,
+        onStop = vm::cancel, onDetail = onDetail, todos = ex.todos,
         need = if (phase == DeskTaskPhase.NeedsYou) ({ DirectNeed(status, title, conversationId, stage, vm) }) else null,
     )
 }

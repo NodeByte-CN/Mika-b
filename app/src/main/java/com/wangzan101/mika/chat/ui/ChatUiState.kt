@@ -1,5 +1,6 @@
 package com.wangzan101.mika.chat.ui
 
+import com.wangzan101.mika.core.agent.TaskTodo
 import com.wangzan101.mika.R
 import com.wangzan101.mika.i18n.tr
 import com.wangzan101.mika.i18n.uiLocale
@@ -160,6 +161,7 @@ data class Exchange(
     val atMs: Long? = null,
     /** 这一轮的话是经哪个 AI 说的([com.wangzan101.mika.core.agent.Turn.via]);在 Mika 里打的为 null。 */
     val via: String? = null,
+    val todos: List<TaskTodo> = emptyList(),
 )
 
 /**

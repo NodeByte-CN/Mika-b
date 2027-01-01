@@ -110,4 +110,12 @@
     <string name="tool_task_memory_timeline">Прочитать шаги прошлой задачи</string>
     <string name="tool_task_memory_step">Прочитать шаг прошлой задачи</string>
     <string name="tool_update_directory_description">Обновить описание папки</string>
+    <string name="tool_search_settings">Поиск настроек</string>
+    <string name="tool_get_setting">Прочитать настройку</string>
+    <string name="tool_diag_health">Проверить состояние Mika</string>
+    <string name="tool_diag_failures">Список недавних сбоев</string>
+    <string name="tool_diag_run">Диагностика запуска</string>
+    <string name="tool_diag_logs">Поиск по журналам Mika</string>
+    <string name="tool_diag_connection">Диагностика подключения</string>
+    <string name="tool_diag_config_snapshot">Снимок конфигурации</string>
 </resources>

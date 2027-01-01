@@ -61,9 +61,18 @@ internal fun trayOrder(tasks: List<DeskTaskView>): List<DeskTaskView> =
         }.thenByDescending { it.updatedAt },
     )
 
+/** 等用户的时间不显示成仍在执行的计时。 */
+internal fun taskClockStart(phase: DeskTaskPhase, startedAt: Long?): Long? =
+    startedAt?.takeIf { phase == DeskTaskPhase.Running }
+
+/** 菜单只跟随打开时那次追问。接管、确认和已经答过的问题都走原来的卡片。 */
+internal fun DeskTaskView.isPendingQuestion() =
+    state == DeskTaskPhase.NeedsYou && need != null && need?.action == null
+
 /**
  * 输入栏上方的一行玻璃提示:前台在办的事的卡片([deskTaskCards])滚出了屏幕时才出现,[hidden] 是这时看不到卡片的那几件。
- * 一件时:状态点、名字、此刻这一步、用时;几件时:「N 件在办 · M 件等你」。点它滚回那张卡片(有等你的先回等你的那张)。
+ * 一件时显示状态、名字、当前步骤和运行用时,几件时显示「N 件在办 · M 件等你」。
+ * 点击优先处理待回答的追问,也能回到原卡片。
  */
 @Composable
 internal fun DeskPill(hidden: List<DeskTaskView>, reduceMotion: Boolean, haze: HazeState?, onOpen: (String) -> Unit) {
@@ -72,7 +81,8 @@ internal fun DeskPill(hidden: List<DeskTaskView>, reduceMotion: Boolean, haze: H
     val c = MikaTheme.colors
     val head = active.first()
     val waiting = active.count { it.state == DeskTaskPhase.NeedsYou }
-    val now = rememberNow(head.startedAt != null)
+    val clockStart = taskClockStart(head.state, head.startedAt).takeIf { active.size == 1 }
+    val now = rememberNow(clockStart != null)
     Box(Modifier.fillMaxWidth().padding(bottom = 8.dp), contentAlignment = Alignment.Center) {
         GlassSurface(Modifier.testTag("desk-pill"), haze, MikaShapes.Pill) {
             Row(
@@ -94,7 +104,7 @@ internal fun DeskPill(hidden: List<DeskTaskView>, reduceMotion: Boolean, haze: H
                         currentStep(head), Modifier.widthIn(max = 150.dp), style = TrayText,
                         color = if (head.state == DeskTaskPhase.NeedsYou) c.warn else c.ink2, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     )
-                    head.startedAt?.let { Text(ChatCopy.clock((now - it).coerceAtLeast(0L)), style = ClockText, color = c.ink3, maxLines = 1) }
+                    clockStart?.let { Text(ChatCopy.clock((now - it).coerceAtLeast(0L)), style = ClockText, color = c.ink3, maxLines = 1) }
                 }
                 Icon(MikaIcons.Chevron, null, Modifier.size(14.dp), tint = c.ink3)
             }

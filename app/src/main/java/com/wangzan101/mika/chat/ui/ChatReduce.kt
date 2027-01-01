@@ -70,6 +70,7 @@ internal object ChatReduce {
             ex.copy(
                 status = ExchangeStatus.Working, waitingForModel = waiting, draft = s.preview,
                 line = if (waiting) "" else progress ?: said.orEmpty(),
+                todos = s.todos,
                 notes = if (s.step > 0 && said != null) ex.notes + (s.step to said) else ex.notes,
             )
         }

@@ -170,6 +170,7 @@ fun VoiceCallPage(
                 else -> c.ink3
             },
         ) {
+            if (active && !muted && session.supportsCamera) CallCamera(session)
             WatchedScreen(call, items, screens)
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 CallFeed(

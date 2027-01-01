@@ -874,7 +874,11 @@ class DeskChatOpsTest {
     }
 
     // 前台派出的子任务的对话:不另起前台,打的字照旧直接插给它正在跑的任务,不派新的一件
-    @Test fun aChildTaskConversationSteersItsTaskWithoutANestedDesk() = runTest {
+    @Test fun aChildTaskConversationSteersItsTaskWithoutANestedDesk() = checkSteering(child = true)
+
+    @Test fun runningDirectTaskGetsTheCorrectionEvenWithADesk() = checkSteering(child = false)
+
+    private fun checkSteering(child: Boolean) = runTest {
         val brain = ScriptBrain({ _, ctx -> ctx.say("不该走到前台") })
         val port = FakePort()
         val made = mutableListOf<String>()
@@ -887,7 +891,7 @@ class DeskChatOpsTest {
         )
         // 子会话只在所属聊天已经不在时才会单独打开(否则打开的是所属聊天):这里所属聊天从没存下来,重启后子会话自己露出来
         val dir = tmp.newFolder()
-        ConversationStore(dir).setDeskParent("child-1", "c")
+        if (child) ConversationStore(dir).setDeskParent("child-1", "c")
         val store = ConversationStore(dir)
         val running = MutableStateFlow<TaskState>(TaskState.Running(1, "working"))
         val vm = ChatViewModel(backgroundScope, MutableStateFlow(TaskState.Idle), MutableStateFlow(Takeover.Stage.None), actions, store,
@@ -904,8 +908,8 @@ class DeskChatOpsTest {
         assertEquals(listOf("steer:改成订周六的"), calls)
         assertEquals(listOf("改成订周六的"), vm.ui.value.exchanges.last().steers.map { it.text })
         assertEquals("", vm.ui.value.input)
-        // 没造前台,也没派出孙任务;前台模型没碰这句
-        assertTrue(made.isEmpty())
+        // 子会话不会另造前台,两种情况下都不派新任务
+        if (child) assertTrue(made.isEmpty())
         assertTrue(port.dispatched.isEmpty())
         assertTrue(brain.replies.isEmpty())
     }

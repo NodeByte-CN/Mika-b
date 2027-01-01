@@ -93,7 +93,14 @@ internal fun AgentLoop.owedFollowUp(answered: String?): String? {
  */
 internal suspend fun AgentLoop.conclude(task: String, reply: String): TaskState {
     // 正文写在了上一次调用旁边、回答里只剩一句「如上」:接回来一起交出(见 [AnswerCarry])
-    val answer = AnswerCarry.merge(carriedBody, reply)
+    val merged = AnswerCarry.merge(carriedBody, reply)
+    val exclusions = caller.schemaExclusions
+    val answer = if (exclusions.isNotEmpty() && !ToolSchemaGuard.answerMentionsExclusions(merged, exclusions)) {
+        val note = ToolSchemaGuard.formatUserNote(exclusions)
+        if (merged.isBlank()) note else "$merged\n\n$note"
+    } else {
+        merged
+    }
     val sources = AnswerSources.of(tools.evidence(fresh = false).ledger, task, answer, media)
     if (sources.isNotEmpty()) emit(RunEvent.Sources(now(), sources))
     return TaskState.Succeeded(answer, verified = false, sources = sources, reviewed = false)
@@ -112,7 +119,7 @@ internal suspend fun AgentLoop.finalTurn(
     repeat(3) { attempt ->
         appendSteers(history, inbox)
         appendRuntimeState(history, place, labels, step, progress.pending(step))
-        _state.value = TaskState.Running(step, "", progress = progress.state(step))
+        _state.value = TaskState.Running(step, "", progress = progress.state(step), todos = progress.todos)
         val asked = now()
         val (reply, used) = try {
             caller.askRouted(history, TurnPolicy.finalTools(specs, tools::verb), step, onText = previewFor(step))

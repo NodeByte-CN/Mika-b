@@ -1,5 +1,7 @@
 package com.wangzan101.mika.chat.ui
 
+import com.wangzan101.mika.task.ui.labelRes
+import com.wangzan101.mika.core.agent.TaskTodo
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -79,7 +81,7 @@ private fun DeskTaskCard(view: DeskTaskView, key: String, reduceMotion: Boolean,
     }
     TaskCard(
         key, view.taskId, view.title, view.state, line, view.jumpTo?.let { to -> { vm.openConversation(to) } }, view.startedAt, view.actions,
-        reduceMotion, onStop = { vm.cancelDeskTask(view.taskId) }, onDetail = { onDetail(view.taskId) },
+        reduceMotion, todos = view.todos, onStop = { vm.cancelDeskTask(view.taskId) }, onDetail = { onDetail(view.taskId) },
         need = if (needsYou) ({ DeskNeedCard(view, needCardKey(view.taskId), { vm.answerDeskTask(view.taskId, it) }, { vm.cancelDeskTask(view.taskId) }, vm) }) else null,
     )
 }
@@ -94,11 +96,14 @@ internal fun TaskCard(
     key: String, stateKey: String, title: String, phase: DeskTaskPhase, line: String?, onLine: (() -> Unit)?,
     startedAt: Long?, steps: List<DeskStep>, reduceMotion: Boolean,
     onStop: () -> Unit, onDetail: (() -> Unit)?, need: (@Composable () -> Unit)?,
+    todos: List<TaskTodo>,
 ) {
     val c = MikaTheme.colors
     val waiting = phase == DeskTaskPhase.NeedsYou
+    val expandable = todos.isNotEmpty() || steps.isNotEmpty()
     var expanded by rememberSaveable(stateKey) { mutableStateOf(true) }
-    val now = rememberNow(startedAt != null)
+    val clockStart = taskClockStart(phase, startedAt)
+    val now = rememberNow(clockStart != null)
     val shape = MikaShapes.Card
     Column(
         Modifier.fillMaxWidth().padding(bottom = ReplyGap).testTag(key)
@@ -109,7 +114,7 @@ internal fun TaskCard(
         Row(
             Modifier.fillMaxWidth()
                 .clickable(
-                    enabled = steps.isNotEmpty(),
+                    enabled = expandable,
                     role = Role.Button,
                     onClickLabel = stringResource(if (expanded) R.string.desk_tray_collapse else R.string.desk_tray_expand),
                 ) { expanded = !expanded }
@@ -131,13 +136,23 @@ internal fun TaskCard(
                     maxLines = 2, overflow = TextOverflow.Ellipsis,
                 )
             }
-            startedAt?.let { Text(ChatCopy.clock((now - it).coerceAtLeast(0L)), style = ClockText, color = c.ink3, maxLines = 1) }
-            // 有步骤才有东西可展开
-            if (steps.isNotEmpty()) Icon(MikaIcons.Chevron, null, Modifier.size(16.dp).rotate(if (expanded) 90f else -90f), tint = c.ink3)
+            clockStart?.let { Text(ChatCopy.clock((now - it).coerceAtLeast(0L)), style = ClockText, color = c.ink3, maxLines = 1) }
+            if (expandable) Icon(MikaIcons.Chevron, null, Modifier.size(16.dp).rotate(if (expanded) 90f else -90f), tint = c.ink3)
         }
         if (need != null) {
             Box(Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, bottom = 10.dp)) {
                 CompositionLocalProvider(LocalNeedInline provides true) { need() }
+            }
+        }
+        if (expanded && todos.isNotEmpty()) {
+            Column(Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, bottom = 8.dp)) {
+                for (todo in todos) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(stringResource(todo.status.labelRes()), style = TrayText,
+                            color = if (todo.status == TaskTodo.Status.InProgress) c.accent else c.ink2)
+                        Text(todo.text, style = TrayText, color = if (todo.done) c.ink3 else c.ink)
+                    }
+                }
             }
         }
         if (expanded && steps.isNotEmpty()) {

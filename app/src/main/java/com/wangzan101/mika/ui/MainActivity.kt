@@ -163,6 +163,7 @@ class MainActivity : ComponentActivity() {
     private var voiceCallSignal by mutableIntStateOf(0)
     private var requestedCallStandby by mutableStateOf(false)
     private var openTeach by mutableStateOf(false)
+    private var openCapsuleSettings by mutableStateOf(false)
     private var requestedSharedDraft by mutableStateOf<SharedDraftRequest?>(null)
     private var shareJob: Job? = null
     private var shareSerial = 0L
@@ -192,6 +193,7 @@ class MainActivity : ComponentActivity() {
         requestedCallHistoryId = intent.getStringExtra(EXTRA_CALL_HISTORY_ID)
         takeVoiceCall(intent)
         takeCallStandby(intent)
+        takeCapsuleSettings(intent)
         takeTeach(intent)
         shareInCurrent = savedInstanceState?.getBoolean(STATE_SHARE_IN_CURRENT, false) ?: false
         shareHandled = savedInstanceState?.getBoolean(STATE_SHARE_HANDLED, false) ?: false
@@ -227,6 +229,8 @@ class MainActivity : ComponentActivity() {
                         },
                         openTeach = openTeach,
                         onTeachOpened = { openTeach = false },
+                        openCapsuleSettings = openCapsuleSettings,
+                        onCapsuleSettingsOpened = { openCapsuleSettings = false },
                         requestedCallStandby = requestedCallStandby,
                         onCallStandbyOpened = { requestedCallStandby = false },
                     )
@@ -244,6 +248,8 @@ class MainActivity : ComponentActivity() {
         } else {
             setIntent(intent)
         }
+        // 只导航到设置，不撤销正在准备的分享。
+        if (takeCapsuleSettings(intent)) return
         val app = application as MikaApp
         shareJob?.cancel()
         requestedConversation = intent.getStringExtra(EXTRA_OPEN_CONVERSATION)
@@ -429,6 +435,13 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun takeCapsuleSettings(intent: Intent): Boolean {
+        if (!intent.getBooleanExtra(EXTRA_CAPSULE_SETTINGS, false)) return false
+        intent.removeExtra(EXTRA_CAPSULE_SETTINGS)
+        openCapsuleSettings = true
+        return true
+    }
+
     private fun takeTeach(intent: Intent) {
         if (!intent.getBooleanExtra(EXTRA_OPEN_TEACH, false)) return
         openTeach = true
@@ -458,6 +471,7 @@ class MainActivity : ComponentActivity() {
         const val EXTRA_CALL_HISTORY_ID = "call_history_id"
         const val EXTRA_OPEN_CALL_STANDBY = "open_call_standby"
         const val EXTRA_OPEN_TEACH = "open_teach"
+        const val EXTRA_CAPSULE_SETTINGS = "open_capsule_settings"
         const val EXTRA_TEACH_GOAL = "teach_goal"
         const val EXTRA_OPEN_VOICE_CALL = "open_voice_call"
         private const val STATE_SHARE_IN_CURRENT = "share_in_current"
@@ -545,6 +559,8 @@ private fun MikaRoot(
     onSharedDraftOpened: (Boolean, SharedDraft) -> Unit,
     openTeach: Boolean,
     onTeachOpened: () -> Unit,
+    openCapsuleSettings: Boolean = false,
+    onCapsuleSettingsOpened: () -> Unit = {},
     requestedCallStandby: Boolean = false,
     onCallStandbyOpened: () -> Unit = {},
 ) {
@@ -742,6 +758,14 @@ private fun MikaRoot(
     val phoneSetup = remember { PhoneServices.of(context).setupPrompt }
     val openMemory by memoryRuntime.openRequest.collectAsState()
     LaunchedEffect(openMemory) { if (openMemory != null) nav.push(Route.Skills) }
+    LaunchedEffect(openCapsuleSettings) {
+        if (openCapsuleSettings) {
+            settingsOpen = SettingsPage.Capsule
+            settingsFocus = null
+            if (nav.current != Route.Settings) nav.push(Route.Settings)
+            onCapsuleSettingsOpened()
+        }
+    }
     LaunchedEffect(openTeach) {
         if (openTeach) {
             nav.push(Route.Teach)

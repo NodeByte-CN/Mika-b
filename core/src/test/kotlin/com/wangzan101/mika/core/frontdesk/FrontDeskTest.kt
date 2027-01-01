@@ -4,6 +4,7 @@ import com.wangzan101.mika.core.agent.FailKind
 import com.wangzan101.mika.core.agent.GateReason
 import com.wangzan101.mika.core.agent.RunProgress
 import com.wangzan101.mika.core.agent.TaskState
+import com.wangzan101.mika.core.agent.TaskTodo
 import com.wangzan101.mika.core.safety.gate.ConfirmationRequest
 import com.wangzan101.mika.core.safety.gate.IrrevAction
 import kotlinx.coroutines.CancellationException
@@ -21,6 +22,22 @@ import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class FrontDeskTest {
+    @Test fun updatesWorkingChecklistEvenWhenTheStatusLineIsUnchanged() = runTest {
+        val state = port.add("t1", running("checking"))
+        val desk = desk()
+        desk.track("t1", "查日程")
+        runCurrent()
+        val before = desk.active.value.single()
+        val todos = listOf(TaskTodo("看日期", true), TaskTodo("查日程", false))
+        state.value = running("checking").copy(todos = todos)
+        runCurrent()
+        assertEquals(todos, desk.active.value.single().todos)
+        assertEquals(before.steps, desk.active.value.single().steps)
+        state.value = running("checking")
+        runCurrent()
+        assertEquals(emptyList<TaskTodo>(), desk.active.value.single().todos)
+    }
+
     /** 只给状态和排队位置的假端口;派单、补充这些前台在这里用不到。 */
     private class FakePort : DeskTaskPort {
         val states = HashMap<String, MutableStateFlow<TaskState>>()

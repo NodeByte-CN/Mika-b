@@ -44,7 +44,8 @@ enum class Verb {
     TaskMemorySearch, TaskMemoryTimeline, TaskMemoryStep,
     ScheduleTask,
     PhoneDataRead, PhoneDataWrite, SmsSend,
-    SpawnAgent, SettingsList, SettingsSet,
+    SpawnAgent, SettingsList, SettingsSearch, SettingsGet, SettingsSet,
+    DiagHealth, DiagFailures, DiagRun, DiagLogs, DiagConnection, DiagConfigSnapshot,
     SelfStatus, SelfOpenScreen, SelfOpenFile, SelfNotify, SelfCopy,
     SelfOpenBrowser, SelfSearch, SelfSites, SelfLogin, SelfConfirmLogin, SelfFavorites, SelfUserPage,
 }

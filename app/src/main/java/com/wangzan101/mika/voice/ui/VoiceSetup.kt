@@ -383,7 +383,12 @@ fun RealtimeVoiceScreen(store: ProviderStore, onBack: () -> Unit, onOpenCalls: (
     val context = LocalContext.current
     val voiceModels = remember { VoiceModelEnvironment.get(context) }
     val viewModel = rememberVoiceCatalogViewModel(voiceModels)
-    val snapshot by voiceModels.catalog.state.collectAsState()
+    val snapshot by voiceModels.catalog.editableState.collectAsState()
+    // 目录已迁移却读不出来：这一页的选和试都要先写目录，先去修复（和朗读页同一条路由）
+    if (catalogNeedsRepair(snapshot)) {
+        VoiceCatalogScreen(voiceModels, onBack)
+        return
+    }
     val providers by store.providers.collectAsState()
     val choices = voiceOptions(VoiceCapability.REALTIME, snapshot, providers)
     val selected = snapshot.selections.realtime

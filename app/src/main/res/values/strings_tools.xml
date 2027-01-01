@@ -110,4 +110,12 @@
     <string name="tool_task_memory_timeline">Read a past task’s steps</string>
     <string name="tool_task_memory_step">Read a step of a past task</string>
     <string name="tool_update_directory_description">Update folder description</string>
+    <string name="tool_search_settings">Search settings</string>
+    <string name="tool_get_setting">Read setting</string>
+    <string name="tool_diag_health">Check Mika health</string>
+    <string name="tool_diag_failures">List recent failures</string>
+    <string name="tool_diag_run">Diagnose a run</string>
+    <string name="tool_diag_logs">Search Mika logs</string>
+    <string name="tool_diag_connection">Diagnose connection</string>
+    <string name="tool_diag_config_snapshot">Read config snapshot</string>
 </resources>

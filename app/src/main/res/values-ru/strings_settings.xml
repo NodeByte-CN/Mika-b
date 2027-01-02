@@ -236,4 +236,8 @@
     <string name="config_audit_denied">Отменено</string>
     <string name="config_audit_blocked">Заблокировано</string>
     <string name="config_audit_rejected">Неверно</string>
+    <string name="settings_tools_access">Инструменты и разрешения</string>
+    <string name="settings_connections_access">Подключения и доступ</string>
+    <string name="settings_personalization">Персонализация</string>
+    <string name="settings_data_maintenance">Данные и обслуживание</string>
 </resources>

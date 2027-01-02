@@ -233,4 +233,8 @@
     <string name="config_audit_denied">Cancelado</string>
     <string name="config_audit_blocked">Bloqueado</string>
     <string name="config_audit_rejected">Inválido</string>
+    <string name="settings_tools_access">Herramientas y permisos</string>
+    <string name="settings_connections_access">Conexiones y acceso</string>
+    <string name="settings_personalization">Personalización</string>
+    <string name="settings_data_maintenance">Datos y mantenimiento</string>
 </resources>

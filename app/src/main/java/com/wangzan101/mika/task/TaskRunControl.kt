@@ -87,6 +87,13 @@ internal class TaskRunControl(
         else tooLate()
     }
 
+    /** 手机上的问题卡点下去时校验原问题，等收件箱确认后才让界面清空草稿。 */
+    suspend fun answerQuestion(text: String, expected: TaskState.WaitingInput): Boolean {
+        val id = if (expected.ownerOnly) null else activeAsk?.takeIf { it.kind == Delivery.Ask.Kind.Input }?.askId ?: return false
+        if (state._state.value !== expected) return false
+        return inbox.send(RunInput.Answer(text, id)) == InputReceipt.Accepted
+    }
+
     /** 渠道已经核对过提问编号；仍由同一个收件箱回答，避免绕过运行生命周期。 */
     suspend fun answerFromChannel(text: String, askId: String): Boolean =
         inbox.send(RunInput.Answer(text, askId)) == InputReceipt.Accepted

@@ -227,4 +227,8 @@
     <string name="config_audit_denied">已取消</string>
     <string name="config_audit_blocked">已拦截</string>
     <string name="config_audit_rejected">无效</string>
+    <string name="settings_tools_access">工具与权限</string>
+    <string name="settings_connections_access">连接与访问</string>
+    <string name="settings_personalization">个性化</string>
+    <string name="settings_data_maintenance">数据与维护</string>
 </resources>

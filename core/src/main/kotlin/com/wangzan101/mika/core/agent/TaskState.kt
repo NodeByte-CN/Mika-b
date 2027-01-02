@@ -119,12 +119,14 @@ sealed interface TaskState {
 data class GateReason(val code: String, val why: String = "", val resumable: Boolean = false, val needsYou: Boolean = false, val ref: String? = null) {
     /** 还没开始、排在开始队列里(并行已满、同一对话已有任务):轮到时自动开始,点「继续」不能让它插队。 */
     val queued: Boolean get() = code == QUEUED
+    val waitingUnlock: Boolean get() = code == WAITING_UNLOCK
 
     /** 已经开始、等别的任务用完手机(手机座位满了):仍算在干活,不算排队、不要你处理;轮到时自动接着做。 */
     val waitingSeat: Boolean get() = code == WAITING_SEAT
 
     companion object {
         const val QUEUED = "queued"
+        const val WAITING_UNLOCK = "waiting_unlock"
         const val WAITING_SEAT = "waiting_seat"
 
         /** 排队等开始;[why] 是给用户看的那句(比如前面还有几个任务)。 */

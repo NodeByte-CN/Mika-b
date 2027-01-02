@@ -399,12 +399,14 @@ fun RealtimeVoiceScreen(store: ProviderStore, onBack: () -> Unit, onOpenCalls: (
         PageIntro(stringResource(R.string.realtime_lead))
         if (selected == null) {
             GroupCard {
-                ListRow(null, stringResource(R.string.realtime_empty), subtitle = stringResource(R.string.realtime_empty_note), first = true)
+                ListRow(
+                    MikaIcons.Handset, stringResource(R.string.realtime_empty),
+                    subtitle = stringResource(if (choices.isEmpty()) R.string.realtime_none_available else R.string.realtime_empty_note),
+                    first = true, onClick = onOpenServices,
+                ) { RowChevron() }
             }
         }
-        if (choices.isEmpty()) {
-            FooterNote(stringResource(R.string.realtime_none_available), Modifier.padding(top = 8.dp))
-        } else {
+        if (choices.isNotEmpty()) {
             GroupLabel(stringResource(R.string.voice_choices_label))
             VoiceOptionList(
                 choices, selected, stringResource(R.string.voice_try_realtime), viewModel,

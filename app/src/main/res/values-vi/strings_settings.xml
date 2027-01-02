@@ -226,4 +226,8 @@
     <string name="config_audit_denied">Đã hủy</string>
     <string name="config_audit_blocked">Đã chặn</string>
     <string name="config_audit_rejected">Không hợp lệ</string>
+    <string name="settings_tools_access">Công cụ và quyền</string>
+    <string name="settings_connections_access">Kết nối và truy cập</string>
+    <string name="settings_personalization">Cá nhân hóa</string>
+    <string name="settings_data_maintenance">Dữ liệu và bảo trì</string>
 </resources>

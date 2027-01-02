@@ -49,7 +49,11 @@ class FrontDeskTest {
         override fun state(taskId: String): StateFlow<TaskState>? = states[taskId]
         override fun queuePosition(taskId: String): Int? = positions[taskId]
         override fun steer(taskId: String, words: String) = false
-        override fun answer(taskId: String, words: String) = false
+        val replies = mutableListOf<Pair<String, String>>()
+        override fun answer(taskId: String, words: String): Boolean {
+            replies += taskId to words
+            return true
+        }
         override fun cancel(taskId: String) = false
 
         /** 收尾后补写的交代;按任务编号给。 */
@@ -85,6 +89,38 @@ class FrontDeskTest {
     private fun TestScope.desk() = FrontDesk("c1", backgroundScope, port, ledger, ReportPolicy(clock = { now }), sink, clock = { now })
 
     private fun running(narration: String? = null) = TaskState.Running(step = 1, note = "", narration = narration)
+
+    @Test fun answersOnlyTheSelectedLiveQuestion() = runTest {
+        val desk = desk()
+        val first = port.add("a", TaskState.WaitingInput("When?"))
+        port.add("b", TaskState.WaitingInput("When?"))
+        desk.track("a", "Train")
+        desk.track("b", "Hotel")
+        runCurrent()
+        val a = desk.active.value.single { it.taskId == "a" }
+        val b = desk.active.value.single { it.taskId == "b" }
+        assertFalse(desk.answerQuestion(a, " "))
+        assertTrue(desk.answerQuestion(b.copy(updatedAt = now + 1), "Friday"))
+        first.value = TaskState.WaitingInput("Where?")
+        assertFalse(desk.answerQuestion(a, "Saturday"))
+        // 时间戳完全相同、再次问同样的话，也不能把第一次的回答投到新问题。
+        runCurrent()
+        first.value = TaskState.WaitingInput("When?")
+        runCurrent()
+        assertFalse(desk.answerQuestion(a, "Sunday"))
+        assertEquals(listOf("b" to "Friday"), port.replies)
+    }
+
+    @Test fun waitingForUnlockNeverLooksLikeAnActiveOrTextTask() = runTest {
+        val desk = desk()
+        port.add("a", TaskState.Held(GateReason(GateReason.WAITING_UNLOCK)))
+        desk.track("a", "Train")
+        runCurrent()
+        val view = desk.active.value.single()
+        assertEquals(DeskTaskPhase.NeedsYou, view.state)
+        assertTrue(view.waitingUnlock)
+        assertFalse(desk.answerQuestion(view, "yes"))
+    }
 
     // 子会话收尾后补写的交代都带回这条聊天:停下的带停下前做到的,没办成的带已做完的进度;停下却没有交代的不说
     @Test

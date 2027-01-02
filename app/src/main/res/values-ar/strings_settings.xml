@@ -242,4 +242,8 @@
     <string name="config_audit_denied">ملغى</string>
     <string name="config_audit_blocked">محظور</string>
     <string name="config_audit_rejected">غير صالح</string>
+    <string name="settings_tools_access">الأدوات والأذونات</string>
+    <string name="settings_connections_access">الاتصالات والوصول</string>
+    <string name="settings_personalization">التخصيص</string>
+    <string name="settings_data_maintenance">البيانات والصيانة</string>
 </resources>

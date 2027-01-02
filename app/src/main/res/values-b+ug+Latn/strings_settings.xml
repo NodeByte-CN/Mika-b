@@ -229,4 +229,8 @@
     <string name="config_audit_denied">Bikar qilindi</string>
     <string name="config_audit_blocked">Tosuldi</string>
     <string name="config_audit_rejected">Inawetsiz</string>
+    <string name="settings_tools_access">Qoral we ijazetler</string>
+    <string name="settings_connections_access">Ulinish we ziyaret</string>
+    <string name="settings_personalization">Xaslashturush</string>
+    <string name="settings_data_maintenance">Sanliq melumat we asrash</string>
 </resources>

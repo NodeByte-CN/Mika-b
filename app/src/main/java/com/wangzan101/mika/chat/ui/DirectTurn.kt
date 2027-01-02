@@ -56,8 +56,12 @@ internal fun LazyListScope.directTurnHead(
         item(key) {
             JumpHighlight(highlightKey == key, reduceMotion) {
                 if (ex.status.isActive()) {
-                    UserBubble(n.text, conversationId, note = steerLabel(n.state, ex.status is ExchangeStatus.Paused), key = key)
-                } else SteerSupplement(n.text)
+                    val paused = ex.status is ExchangeStatus.Paused || ex.status == ExchangeStatus.WaitingUnlock
+                    UserBubble(n.text, conversationId, note = steerLabel(n.state, paused), key = key)
+                } else {
+                    val label = if (n.state == com.wangzan101.mika.task.SteerState.Cancelled) steerLabel(n.state, paused = false) else null
+                    SteerSupplement(n.text, label)
+                }
             }
         }
     }
@@ -65,7 +69,7 @@ internal fun LazyListScope.directTurnHead(
         val detail = ex.recordedRun?.let { id -> { openRun(id) } }
         val phase = directPhase(ex.status)
         if (ex.status.isActive()) DirectTaskCard(ex, "s$index", conversationId, title, phase, vm, stage, reduceMotion, detail)
-        else TaskDoneRow(title, phase, "s$index", detail)
+        else TaskDoneRow(title, phase, "s$index", detail, doubtful = (ex.status as? ExchangeStatus.Done)?.unverifiedLine != null)
     }
 }
 
@@ -110,19 +114,22 @@ private fun DirectTaskCard(
     val steps = remember(ex.activities) { deskActionSteps(ex.activities, vm.toolLabels::label, vm.appLabel) }
     val status = ex.status
     val line = when {
-        ex.seatHolder != null && ex.line.isNotBlank() -> ex.line
-        status is ExchangeStatus.Queued -> deskPhaseStyle(phase).label
-        status is ExchangeStatus.NeedsInput -> status.prompt.lineSequence().firstOrNull { it.isNotBlank() }?.trim()
-        status is ExchangeStatus.NeedsConfirmation -> status.title
-        status is ExchangeStatus.NeedsTakeover -> status.message.ifBlank { null }
-        status is ExchangeStatus.Paused -> status.why.ifBlank { null }
-        status == ExchangeStatus.WaitingUnlock -> stringResource(R.string.chat_wait_unlock)
+        status is ExchangeStatus.Queued -> status.why.ifBlank { deskPhaseStyle(phase).label }
+        phase == DeskTaskPhase.Running -> ex.line.takeIf { it.isNotBlank() }
         else -> null
-    } ?: if (phase == DeskTaskPhase.NeedsYou) deskPhaseStyle(phase).label else null
+    }
     TaskCard(
         key, "$conversationId/${ex.runId ?: key}", title, phase, line, ex.seatHolder?.let { to -> { vm.openConversation(to) } },
         ex.startedAt.takeIf { it > 0L && phase != DeskTaskPhase.Queued }, steps, reduceMotion,
         onStop = vm::cancel, onDetail = onDetail, todos = ex.todos,
+        label = when (status) {
+            is ExchangeStatus.NeedsInput -> stringResource(R.string.chat_wait_answer)
+            is ExchangeStatus.NeedsConfirmation -> stringResource(R.string.chat_wait_approval)
+            ExchangeStatus.WaitingUnlock -> stringResource(R.string.task_wait_unlock)
+            is ExchangeStatus.Paused -> stringResource(if (status.resumable || !status.needsYou) R.string.chat_paused else R.string.chat_waiting_for_you)
+            else -> null
+        },
+        passive = status is ExchangeStatus.Paused && !status.needsYou,
         need = if (phase == DeskTaskPhase.NeedsYou) ({ DirectNeed(status, title, conversationId, stage, vm) }) else null,
     )
 }
@@ -139,12 +146,12 @@ private fun DirectNeed(status: ExchangeStatus, fullTitle: String, conversationId
                 conversationId.orEmpty(), title, DeskTaskPhase.NeedsYou, null, null,
                 need = DeskNeed(status.prompt.trim().ifBlank { null }, status.options?.takeIf { it.isNotEmpty() }),
             )
-            DeskNeedCard(view, "need-direct", onAnswer = vm::answer, onCancel = vm::cancel, vm = vm)
+            DeskNeedCard(view, "need-direct", onAnswer = vm::answer, onCancel = vm::cancel, vm = vm, direct = true)
         }
-        ExchangeStatus.WaitingUnlock -> NeedCard(stringResource(R.string.chat_wait_unlock), stringResource(R.string.chat_unlock_body))
-        is ExchangeStatus.NeedsTakeover -> NeedStatusCard(status, stage, ops, stringResource(R.string.desk_need_takeover, title))
+        ExchangeStatus.WaitingUnlock -> NeedCard("", stringResource(R.string.chat_unlock_body))
+        is ExchangeStatus.NeedsTakeover -> NeedStatusCard(status, stage, ops)
         is ExchangeStatus.NeedsConfirmation -> NeedStatusCard(status, stage, ops)
-        is ExchangeStatus.Paused -> NeedStatusCard(status, stage, ops, stringResource(R.string.desk_need_handle, title))
+        is ExchangeStatus.Paused -> NeedStatusCard(status, stage, ops)
         else -> Unit
     }
 }

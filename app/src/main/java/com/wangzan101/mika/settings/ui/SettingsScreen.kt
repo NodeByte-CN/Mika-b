@@ -594,7 +594,7 @@ internal fun SettingsContent(
 
         StatusSummary(check, onProblem)
 
-        // 首页不写组名:每一行的名字已经说清是什么,同类的放进一张卡,卡与卡之间留空(见 docs/dev/ui.md「其他页面」)
+        // 先处理挡住聊天的配置，再按用途找工具、连接、个性化和数据。
         GroupCard {
             ListRow(MikaIcons.Spark, stringResource(R.string.settings_model), first = true, onClick = onOpenModels) {
                 RowValue(mainModel ?: stringResource(R.string.settings_not_set))
@@ -606,6 +606,7 @@ internal fun SettingsContent(
         // 侧栏放你打开来做事的入口(定时任务、小应用、文件……);Mika 在背后用、你偶尔来看和纠正的(记忆、技能、人格)在设置,见 docs/dev/ui.md「东西放哪」
         // Mika 能做什么——操作手机(能碰哪些 App 在手机操作页里)、能读通知、能用 MCP 服务器的工具、学会的技能
         CardGap()
+        GroupLabel(stringResource(R.string.settings_tools_access))
         GroupCard {
             ListRow(MikaIcons.Phone, stringResource(R.string.settings_phone_ops), first = true, onClick = onOpenPhoneOps) {
                 PhoneOpsPill(status)
@@ -636,6 +637,7 @@ internal fun SettingsContent(
 
         // 在手机外面找 Mika——聊天软件里发任务、电脑上的 AI 把事交给手机
         CardGap()
+        GroupLabel(stringResource(R.string.settings_connections_access))
         GroupCard {
             ListRow(MikaIcons.Chats, stringResource(R.string.messaging_channels_title), first = true, onClick = onOpenMessagingChannels) {
                 MessagingChannelsSummary(wechatState, telegramState, discord, slack)
@@ -655,25 +657,26 @@ internal fun SettingsContent(
 
         // Mika 是谁、记得什么:人格(行尾是现在在用的,主界面上没有别的地方显示它)、记忆
         if (onOpenPersonas != null || onOpenMemory != null) {
-        CardGap()
-        GroupCard {
-            onOpenPersonas?.let { open ->
-                val personas = (LocalContext.current.applicationContext as? com.wangzan101.mika.MikaApp)?.personas
-                ListRow(MikaIcons.Person, stringResource(R.string.persona_title), first = true, onClick = open) {
-                    if (personas != null) RowValue(personaSummaryValue(personas))
-                    RowChevron()
+            CardGap()
+            GroupLabel(stringResource(R.string.settings_personalization))
+            GroupCard {
+                onOpenPersonas?.let { open ->
+                    val personas = (LocalContext.current.applicationContext as? com.wangzan101.mika.MikaApp)?.personas
+                    ListRow(MikaIcons.Person, stringResource(R.string.persona_title), first = true, onClick = open) {
+                        if (personas != null) RowValue(personaSummaryValue(personas))
+                        RowChevron()
+                    }
+                }
+                onOpenMemory?.let { open ->
+                    ListRow(
+                        MikaIcons.Book, stringResource(R.string.memory_memory), first = onOpenPersonas == null, onClick = open,
+                        modifier = Modifier.testTag("settings-memory"),
+                    ) {
+                        memorySummary?.let { RowValue(pluralStringResource(R.plurals.settings_memory_count, it.memories, it.memories)) }
+                        RowChevron()
+                    }
                 }
             }
-            onOpenMemory?.let { open ->
-                ListRow(
-                    MikaIcons.Book, stringResource(R.string.memory_memory), first = onOpenPersonas == null, onClick = open,
-                    modifier = Modifier.testTag("settings-memory"),
-                ) {
-                    memorySummary?.let { RowValue(pluralStringResource(R.plurals.settings_memory_count, it.memories, it.memories)) }
-                    RowChevron()
-                }
-            }
-        }
         }
 
         // 界面:悬浮胶囊、语言与外观(通知开没开、弹不弹出在权限页「通知」一行)
@@ -690,6 +693,7 @@ internal fun SettingsContent(
         }
 
         CardGap()
+        GroupLabel(stringResource(R.string.settings_data_maintenance))
         GroupCard {
             onOpenBackup?.let {
                 ListRow(MikaIcons.Data, stringResource(R.string.backup_title), first = true, onClick = it) { RowChevron() }
@@ -809,7 +813,8 @@ private fun StatusSummary(check: Prerequisites.Check, onProblem: (Problem) -> Un
             if (problem in check.blockers) TileTone.Bad else TileTone.Warn,
             Modifier.testTag("settings-status"),
         ) {
-            MikaButton(copy.link, { onProblem(problem) }, kind = ButtonKind.Tonal, size = ButtonSize.Small)
+            MikaButton(copy.link, { onProblem(problem) },
+                kind = if (problem in check.blockers) ButtonKind.Primary else ButtonKind.Tonal, size = ButtonSize.Medium, maxLines = 2)
         }
     }
 }

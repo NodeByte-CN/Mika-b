@@ -639,7 +639,7 @@ class DeskChatOpsTest {
         // 开始了:卡片上看得到,前台不另说一句,也不写通知
         assertTrue(brain.notices.isEmpty())
         assertTrue(h.sunk.isEmpty())
-        h.port.states.getValue("child-1").value = TaskState.Succeeded("明早 8 点")
+        h.port.states.getValue("child-1").value = TaskState.Succeeded("明早 8 点", false, "时间待核实", unconfirmed = listOf("8 点"))
         runCurrent()
         // 办好了:页面开着这条会话,后台的结果原文写成一行汇报,不经前台模型转述
         assertTrue(brain.notices.isEmpty())
@@ -651,6 +651,10 @@ class DeskChatOpsTest {
         assertEquals(DeskTurn.REPORT_STATUS, saved.status)
         assertEquals("明早 8 点", saved.outcome)
         assertEquals(listOf("child-1"), saved.deskTasks)
+        assertEquals(false, saved.verified)
+        assertEquals("时间待核实", saved.note)
+        assertEquals(listOf("8 点"), saved.unconfirmed)
+        assertEquals(row.status, ChatReduce.fromTurn(saved).status)
         assertTrue(h.sunk.isEmpty())
         assertEquals(DeskTaskPhase.Done, h.vm.ui.value.deskTasks.single().state)
         // 页面不在了:前台不说,交给兜底(写回会话、发通知)

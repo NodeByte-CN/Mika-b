@@ -448,8 +448,9 @@ class VoiceCallPageTest {
             if (attempts.incrementAndGet() == 1) throw RealtimeException(RealtimeException.Kind.TIMEOUT) else rt
         })
         show(call)
-        // 第一次失败:错误文案(顶栏状态 + 错误卡各一条) + 就地重试
+        // 错误只出现一次，用户可以在同一张卡上重试。
         awaitText("连接超时，再试一次")
+        compose.onNodeWithText("连接超时，再试一次").assertIsDisplayed()
         compose.onNodeWithTag("voicecall-retry").performClick()
         reachActive(call)
         compose.onNodeWithText("在听你说").assertIsDisplayed()

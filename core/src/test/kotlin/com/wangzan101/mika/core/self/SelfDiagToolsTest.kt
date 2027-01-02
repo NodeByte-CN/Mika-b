@@ -16,6 +16,8 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.boolean
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -178,6 +180,10 @@ class SelfDiagToolsTest {
             suggestedFix = "Remove /workspace argument via settings_set.",
         )
 
+        // 运行时生成格式匹配的假凭据，源码中不存放完整密钥样本。
+        private val slackToken = "xoxb-" + "dummy-1".repeat(3)
+        private val googleKey = "AIzaSy" + "dummy-token".repeat(3)
+
         override suspend fun searchLogs(query: String?, windowHours: Int, limit: Int, maxChars: Int) = LogSearchResult(
             query = query,
             windowHours = windowHours,
@@ -185,7 +191,7 @@ class SelfDiagToolsTest {
             totalMatched = 5,
             truncated = true,
             entries = listOf(
-                LogEntry("mika_ring_log", "12-27 16:00:01.000", "E", "E/McpStore: failed xoxb-1234567890-secret-slack-token AIzaSyDummySecretGoogleKey1234567890123"),
+                LogEntry("mika_ring_log", "12-27 16:00:01.000", "E", "E/McpStore: failed $slackToken $googleKey"),
             ),
         )
 
@@ -258,10 +264,13 @@ class SelfDiagToolsTest {
         val notFound = d.executeRead(Part.ToolCall("3b", DIAG_RUN, """{"run_id":"missing"}""")).content.toString()
         assertTrue(notFound.contains("\"ok\":false"))
 
-        val logRes = d.executeRead(Part.ToolCall("4", DIAG_LOGS, """{"query":"McpStore"}""")).content.toString()
-        assertTrue(logRes.contains("\"truncated\":true"))
-        assertFalse("Slack token must be redacted", logRes.contains("xoxb-1234567890"))
-        assertFalse("Google key must be redacted", logRes.contains("AIzaSyDummy"))
+        val logRes = d.executeRead(Part.ToolCall("4", DIAG_LOGS, """{"query":"McpStore"}""")).content
+        assertTrue(logRes.getValue("truncated").jsonPrimitive.boolean)
+        val line = logRes.getValue("entries").jsonArray.single().jsonObject.getValue("line").jsonPrimitive.content
+        assertEquals("E/McpStore: failed ${Redactor.MASK} ${Redactor.MASK}", line)
+        val output = logRes.toString()
+        assertFalse("Slack token must be redacted", output.contains("xoxb-"))
+        assertFalse("Google key must be redacted", output.contains("AIza"))
 
         val connRes = d.executeRead(Part.ToolCall("5", DIAG_CONNECTION, """{"target_type":"mcp"}""")).content.toString()
         assertTrue(connRes.contains("\"cause_class\":\"launcher_or_env\""))

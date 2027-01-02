@@ -1,5 +1,6 @@
 package com.wangzan101.mika.chat.ui
 
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -87,21 +88,25 @@ internal fun DeskPill(hidden: List<DeskTaskView>, reduceMotion: Boolean, haze: H
         GlassSurface(Modifier.testTag("desk-pill"), haze, MikaShapes.Pill) {
             Row(
                 Modifier.clip(MikaShapes.Pill).clickable(role = Role.Button) { onOpen(head.taskId) }
-                    .height(38.dp).padding(start = 14.dp, end = 10.dp),
+                    .heightIn(min = 44.dp).padding(start = 14.dp, end = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 StatusDot(head.state, reduceMotion)
-                if (active.size > 1) {
+                val questions = active.count { it.isPendingQuestion() }
+                if (questions > 1 && head.isPendingQuestion()) {
+                    Text(stringResource(R.string.desk_pending_questions) + " · $questions",
+                        Modifier.weight(1f, fill = false), style = TrayText, color = c.warn, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                } else if (active.size > 1) {
                     Text(stringResource(R.string.desk_pill_many, active.size), style = TrayText, fontWeight = FontWeight.Medium, color = c.ink, maxLines = 1)
                     if (waiting > 0) Text(stringResource(R.string.desk_pill_waiting, waiting), style = TrayText, color = c.warn, maxLines = 1)
                 } else {
                     Text(
-                        head.title, Modifier.widthIn(max = 140.dp), style = TrayText, fontWeight = FontWeight.Medium, color = c.ink,
+                        head.title, Modifier.weight(1f, fill = false).widthIn(max = 140.dp), style = TrayText, fontWeight = FontWeight.Medium, color = c.ink,
                         maxLines = 1, overflow = TextOverflow.Ellipsis,
                     )
                     Text(
-                        currentStep(head), Modifier.widthIn(max = 150.dp), style = TrayText,
+                        currentStep(head), Modifier.weight(1f, fill = false).widthIn(max = 150.dp), style = TrayText,
                         color = if (head.state == DeskTaskPhase.NeedsYou) c.warn else c.ink2, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     )
                     clockStart?.let { Text(ChatCopy.clock((now - it).coerceAtLeast(0L)), style = ClockText, color = c.ink3, maxLines = 1) }
@@ -129,7 +134,8 @@ internal val TrayText = MikaType.Caption.copy(fontSize = 13.sp, lineHeight = 18.
 /** 此刻这一步:任务报的这一句,没有就是记下的最后一步,再没有就是阶段名。 */
 @Composable
 internal fun currentStep(view: DeskTaskView): String =
-    view.line ?: view.steps.lastOrNull()?.text ?: deskPhaseStyle(view).label
+    if (view.waitingUnlock) stringResource(R.string.chat_wait_unlock)
+    else view.line ?: view.steps.lastOrNull()?.text ?: deskPhaseStyle(view).label
 
 internal fun DeskStep.cardState(last: Boolean, waiting: Boolean): TimelineState = when {
     failed -> TimelineState.Failed
@@ -165,7 +171,7 @@ internal fun StatusDot(phase: DeskTaskPhase, reduceMotion: Boolean) {
     val c = MikaTheme.colors
     val color = when (phase) {
         DeskTaskPhase.NeedsYou -> c.warnSolid
-        DeskTaskPhase.Running -> c.ink
+        DeskTaskPhase.Running -> c.accent
         else -> c.ink3
     }
     val t = if (reduceMotion || phase == DeskTaskPhase.Queued) 0f else {
